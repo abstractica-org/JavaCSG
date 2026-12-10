@@ -579,7 +579,11 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
 		try (Polygons polys = cs.toPolygons())
 		{
-			return new Geometry3DImpl(clean(Manifold.revolve(polys, angularResolution, angle.asDegrees())));
+			// As OpenSCAD's rotate_extrude(angle=a, $fn=n): max(n, 3) segments per full
+			// circle, a partial angle gets ceil(n * a / 360) of them (Manifold 4 does the
+			// scaling; below 3 it would pick a count from the size instead).
+			int segments = Math.max(angularResolution, 3);
+			return new Geometry3DImpl(clean(Manifold.revolve(polys, segments, angle.asDegrees())));
 		}
 	}
 
