@@ -206,11 +206,17 @@ mvn compile exec:java -Dexec.mainClass="org.abstractica.javacsg.examples.SphereT
 ```
 
 ### Testing Changes
-- JUnit 5 tests live in `src/test/java/` and run with `mvn verify` (Surefire passes `--enable-native-access=ALL-UNNAMED`)
-- The Manifold tests load native libraries (Intel TBB, assimp, ...); if they are not installed system-wide, run `LD_LIBRARY_PATH=/path/to/native/libs mvn verify`
+- JUnit 5 tests live in `src/test/java/` and run with `mvn verify` (Surefire passes `--enable-native-access=ALL-UNNAMED`). No `LD_LIBRARY_PATH` or system packages: the Manifold library comes from `src/main/resources/natives/`.
 - Otherwise: run examples and visually inspect results
 - Examples generate OpenSCAD files in `OpenSCAD/` directory for inspection
 - Check output files in `STL/` directory for correctness
+
+### Manifold backend: native library and FFM binding
+- Manifold v4.0.0 (commit pinned in `native/manifold.version`) is called through its C API with Java's FFM API (`java.lang.foreign`); no JNI, no JavaCPP. The binding is `impl/baseimpl/manifold/ffm/`: `ManifoldC` (raw downcalls, only the functions used), `NativeObject` (owns one C object; freed by `close()` or a `Cleaner`; `liveObjects()` for leak tests), `Manifold`/`CrossSection`/`MeshGL`/`Polygons`, `NativeLoader`.
+- Ownership: a C function returning `T*` gives a new object, wrapped at once in its `NativeObject`; `const T*` buffers are copied before their owner can be freed; vectors/boxes/rects never leave the method that made them. Geometry objects are left to the cleaner (they are shared); meshes and polygon sets are closed with try-with-resources. Every native call keeps its wrapper reachable (`Reference.reachabilityFence`).
+- The jar carries one library per platform: `natives/{linux-x86_64,linux-aarch64,macos-x86_64,macos-aarch64,windows-x86_64}/` (`libmanifoldc.so`/`.dylib`, `manifoldc.dll`). `NativeLoader` extracts the matching one to `<tmp>/javacsg-natives-<user>/<platform>-<sha256>/` (atomic rename; falls back to `~/.cache/javacsg/natives`; `-Djavacsg.native.dir=` chooses, `-Djavacsg.manifold.library=<file>` overrides). Built by `native/build.sh` (see `native/README.md`) and by `.github/workflows/natives.yml`, which also runs the tests on all five platforms. The libraries are committed because JitPack builds the jar from the repository on Linux and cannot build the others.
+- `--enable-native-access=ALL-UNNAMED` silences the JVM's warning about native access (JDK 22–25 warn and continue; a future JDK will refuse without it). For an executable jar, `Enable-Native-Access: ALL-UNNAMED` in the jar's manifest does the same.
+- Changing Manifold's version: edit `native/manifold.version`, push, take the libraries from the workflow's `natives-all` artifact, commit them.
 
 ### Manifold backend: behaviour and remaining gaps
 `JavaCSGFactory.createManifold()` → `JavaCSGBaseManifoldImpl`. Pinned by the JUnit tests in `src/test/java/.../manifold/`:
@@ -218,7 +224,8 @@ mvn compile exec:java -Dexec.mainClass="org.abstractica.javacsg.examples.SphereT
 - `getMin()/getMax()` (and `slice3DX/Y/Z`) on an empty geometry throw `IllegalStateException`; the OpenSCAD backend fails there too (OpenSCAD will not export an empty object).
 - `save3MF`/`load3MF` (`ThreeMF`): 3MF Core, one object + one build item, millimetres; empty geometry → model with no objects. `load3MF` ignores colour.
 - `color3D`: `asOriginal()` + a static map originalID → colour; per-triangle colour comes from MeshGL `runOriginalID`/`runIndex` and is written to 3MF as `<basematerials>` + `pid`/`p1`. Cut faces of a difference take the cutter's colour; an outer colour replaces inner ones; hull results are uncoloured (all as OpenSCAD). STL has no colour.
-- Still different from OpenSCAD: `debugMark`/`disable` are no-ops; text uses a Java system font; `view` writes `STL/View<n>.stl`; the twist direction of `linearExtrude` is not yet checked against OpenSCAD (the survey suspects it is reversed).
+- Manifold 4 keeps degenerate triangles in solids built from meshes, extrusions and revolutions; the backend removes them (`removeDegenerates`), as Manifold 2/3 did. `project()` output is simplified with tolerance 1e-6 (Manifold 4 stopped doing that). Matched to OpenSCAD and pinned by tests against OpenSCAD 2026.12.08 output: `linearExtrude` twists clockwise seen from +z and `slices` counts segments along z (`ManifoldTwistTest`; the twisted side faces are still triangulated differently, ~1 % volume at 32 slices); `offset2D` without chamfer never cuts a mitre (limit 1e6, `ManifoldOffsetTest`); a partial `rotateExtrude` gets `ceil(max(n,3)*angle/360)` segments (`ManifoldRotateExtrudeTest`).
+- Still different from OpenSCAD: `debugMark`/`disable` are no-ops; text uses a Java system font; `view` writes `STL/View<n>.stl`.
 - Minkowski sums were removed from the library in both backends (2026-12-10). The generated Javadoc site under `docs/` still lists them until it is regenerated.
 
 ## Javadoc and Documentation

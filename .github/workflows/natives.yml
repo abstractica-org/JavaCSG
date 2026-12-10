@@ -3,8 +3,8 @@
 # builds: the proof that `JavaCSGFactory.createManifold()` works everywhere with
 # nothing but the Maven dependency.
 #
-# The libraries are cached by the hash of native/** (the build recipe and the pinned
-# Manifold commit), so they are rebuilt only when that changes. The committed copies
+# The libraries are cached by the hash of the build recipe in native/ (including
+# the pinned Manifold commit), so they are rebuilt only when that changes. The committed copies
 # in src/main/resources/natives/ come from this workflow's `natives-all` artifact
 # (see native/README.md); the `compare` step prints whether they still match.
 name: natives
@@ -45,7 +45,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: stage
-          key: manifoldc-${{ matrix.platform }}-${{ hashFiles('native/**') }}
+          key: manifoldc-${{ matrix.platform }}-${{ hashFiles('native/manifold.version', 'native/CMakeLists.txt', 'native/*.sh', 'native/exports.*') }}
 
       - name: Build (Linux, manylinux_2_28 container)
         if: steps.cache.outputs.cache-hit != 'true' && startsWith(matrix.platform, 'linux-')
