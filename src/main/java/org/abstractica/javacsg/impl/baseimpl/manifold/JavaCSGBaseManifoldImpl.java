@@ -29,6 +29,9 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 {
 	private static final double RAD_TO_DEG = 180.0 / Math.PI;
 
+	// OffsetNode::miter_limit in OpenSCAD
+	private static final double OPENSCAD_MITER_LIMIT = 1000000.0;
+
 	// Manifold original ID -> RGBA colour. Original IDs are unique in the process, so
 	// one map serves every backend instance; entries are a few bytes per color3D call.
 	private static final Map<Integer, double[]> COLORS = new ConcurrentHashMap<>();
@@ -234,7 +237,9 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		CrossSection combined = unionCrossSections(geometries);
 		// chamfer=false → Miter (sharp corners), chamfer=true → Square (chamfered)
 		JoinType joinType = chamfer ? JoinType.SQUARE : JoinType.MITER;
-		return new Geometry2DImpl(combined.offset(delta, joinType, 2.0, 0));
+		// OpenSCAD's offset(delta=) uses a mitre limit of 1e6, i.e. never cuts a mitre;
+		// Manifold's usual limit of 2 would blunt every corner sharper than 60 degrees.
+		return new Geometry2DImpl(combined.offset(delta, joinType, OPENSCAD_MITER_LIMIT, 0));
 	}
 
 	@Override
