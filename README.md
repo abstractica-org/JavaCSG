@@ -30,7 +30,7 @@ JavaCSG csg = JavaCSGFactory.createManifold();
 
 **Supported:** All 2D/3D primitives, boolean operations, transformations, hull, linear/rotate extrude, text rendering, STL and 3MF I/O.
 
-**Not supported:** Color is accepted but has no effect.
+**Colour:** `color3D` survives transforms and booleans (a difference gives the cut faces the cutter's colour; an outer colour replaces inner ones, as in OpenSCAD) and is written to 3MF as core `<basematerials>` with per-triangle `pid`/`p1`. STL has no colour.
 
 ## Features
 

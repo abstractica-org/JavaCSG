@@ -32,10 +32,17 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.LinkedHashMap;
 
 public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 {
 	private static final double RAD_TO_DEG = 180.0 / Math.PI;
+
+	// Manifold original ID -> RGBA colour. Original IDs are unique in the process, so
+	// one map serves every backend instance; entries are a few bytes per color3D call.
+	private static final Map<Integer, double[]> COLORS = new ConcurrentHashMap<>();
 
 	// An empty geometry has no bounding box: Manifold reports NaN/infinite corners for it.
 	// The OpenSCAD backend fails here too (OpenSCAD refuses to export an empty object).
@@ -750,11 +757,25 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	/// Color
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+	/**
+	 * Colours a solid. The solid becomes a new Manifold "original" (asOriginal), and its
+	 * original ID is mapped to the colour. Manifold keeps each original's ID on its
+	 * triangles through transforms and booleans, so on output every triangle can be
+	 * given its source's colour: a union keeps each part's colour, the faces a
+	 * difference cuts get the cutter's colour, and an outer colour replaces the
+	 * colours inside it (as in OpenSCAD).
+	 */
 	@Override
 	public Geometry3D color3D(Color color, Geometry3D geometry)
 	{
-		// Manifold doesn't support color rendering; pass through the geometry
-		return geometry;
+		Manifold m = ((Geometry3DImpl) geometry).getManifold();
+		if (m.isEmpty())
+		{
+			return geometry;
+		}
+		Manifold colored = m.asOriginal();
+		COLORS.put(colored.originalID(), new double[]{color.r(), color.g(), color.b(), color.a()});
+		return new Geometry3DImpl(colored);
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -877,7 +898,41 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			xyz[i * 3 + 1] = props[i * numProp + 1];
 			xyz[i * 3 + 2] = props[i * numProp + 2];
 		}
-		return new ThreeMF.Mesh(xyz, tris, List.of(), null);
+
+		// Per-triangle colour from the triangle runs: run r covers triVerts[runIndex[r], runIndex[r+1])
+		// and comes from the original with ID runOriginalID[r].
+		int numTri = tris.length / 3;
+		List<double[]> colors = new ArrayList<>();
+		int[] triangleColor = null;
+		int[] runIndex = mesh.runIndex().empty() ? new int[0] : mesh.runIndex().toIntArray();
+		int[] runOriginalID = mesh.runOriginalID().empty() ? new int[0] : mesh.runOriginalID().toIntArray();
+		Map<String, Integer> colorIndex = new LinkedHashMap<>();
+		for (int r = 0; r < runOriginalID.length && r + 1 < runIndex.length; r++)
+		{
+			double[] rgba = COLORS.get(runOriginalID[r]);
+			if (rgba == null)
+			{
+				continue;
+			}
+			if (triangleColor == null)
+			{
+				triangleColor = new int[numTri];
+				java.util.Arrays.fill(triangleColor, -1);
+			}
+			String key = ThreeMF.hexColor(rgba);
+			Integer index = colorIndex.get(key);
+			if (index == null)
+			{
+				index = colors.size();
+				colorIndex.put(key, index);
+				colors.add(rgba);
+			}
+			for (int t = runIndex[r] / 3; t < runIndex[r + 1] / 3; t++)
+			{
+				triangleColor[t] = index;
+			}
+		}
+		return new ThreeMF.Mesh(xyz, tris, colors, triangleColor);
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
