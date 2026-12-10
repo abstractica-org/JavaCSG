@@ -1,17 +1,11 @@
 package org.abstractica.javacsg.impl.baseimpl.manifold;
 
-import manifold3d.Manifold;
-import manifold3d.ManifoldVector;
-import manifold3d.FloatVector;
-import manifold3d.UIntVector;
-import manifold3d.manifold.CrossSection;
-import manifold3d.manifold.CrossSectionVector;
-import manifold3d.manifold.MeshGL;
-import manifold3d.pub.OpType;
-import manifold3d.pub.SimplePolygon;
-import manifold3d.pub.Polygons;
-import manifold3d.linalg.DoubleVec2;
-import manifold3d.linalg.DoubleVec3;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.CrossSection;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.JoinType;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.Manifold;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.MeshGL;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.OpType;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.Polygons;
 
 import org.abstractica.javacsg.*;
 import org.abstractica.javacsg.impl.baseimpl.JavaCSGBase;
@@ -24,12 +18,7 @@ import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.PathIterator;
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -54,43 +43,6 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	private final FontRenderContext frc;
 	private final double textScale;
 
-	// Pre-load libmanifold.so.3 before any Manifold/CrossSection classes are touched.
-	// The manifold3d JAR bundles it as "libmanifold.so" at the JAR root, but the JNI
-	// libraries link against "libmanifold.so.3" (the SONAME). We extract it to a temp
-	// file with the correct name and load it, so it's already in the process when the
-	// JNI libraries are loaded by JavaCPP.
-	static
-	{
-		try
-		{
-			InputStream is = JavaCSGBaseManifoldImpl.class.getClassLoader()
-					.getResourceAsStream("libmanifold.so");
-			if (is == null)
-			{
-				// Try platform-specific name for macOS
-				is = JavaCSGBaseManifoldImpl.class.getClassLoader()
-						.getResourceAsStream("libmanifold.dylib");
-			}
-			if (is != null)
-			{
-				String suffix = System.getProperty("os.name", "").toLowerCase().contains("mac")
-						? ".dylib" : ".so.3";
-				Path tempLib = Files.createTempFile("libmanifold", suffix);
-				tempLib.toFile().deleteOnExit();
-				Files.copy(is, tempLib, StandardCopyOption.REPLACE_EXISTING);
-				is.close();
-				System.load(tempLib.toAbsolutePath().toString());
-			}
-		}
-		catch (IOException | UnsatisfiedLinkError e)
-		{
-			// Library may already be installed system-wide; continue and let
-			// JavaCPP's normal loading try to find it.
-			System.err.println("JavaCSG Manifold: Could not pre-load native library (" +
-					e.getMessage() + "). Falling back to system library path.");
-		}
-	}
-
 	public JavaCSGBaseManifoldImpl()
 	{
 		Font candidate = new Font("Consolas", Font.PLAIN, 100);
@@ -112,13 +64,12 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	@Override
 	public Geometry2D polygon2D(Iterable<Vector2D> vertices)
 	{
-		SimplePolygon poly = new SimplePolygon();
+		List<Vector2D> vertList = new ArrayList<>();
 		for (Vector2D v : vertices)
 		{
-			poly.pushBack(new DoubleVec2(v.x(), v.y()));
+			vertList.add(v);
 		}
-		CrossSection cs = new CrossSection(poly, 0); // EvenOdd fill rule
-		return new Geometry2DImpl(cs);
+		return new Geometry2DImpl(evenOdd(List.of(contour(vertList))));
 	}
 
 	@Override
@@ -130,19 +81,37 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			vertList.add(v);
 		}
 
-		Polygons polygons = new Polygons();
+		List<double[]> contours = new ArrayList<>();
 		for (Iterable<Integer> path : paths)
 		{
-			SimplePolygon poly = new SimplePolygon();
+			List<Vector2D> pathVerts = new ArrayList<>();
 			for (int idx : path)
 			{
-				Vector2D v = vertList.get(idx);
-				poly.pushBack(new DoubleVec2(v.x(), v.y()));
+				pathVerts.add(vertList.get(idx));
 			}
-			polygons.pushBack(poly);
+			contours.add(contour(pathVerts));
 		}
-		CrossSection cs = new CrossSection(polygons, 0); // EvenOdd fill rule
-		return new Geometry2DImpl(cs);
+		return new Geometry2DImpl(evenOdd(contours));
+	}
+
+	private static double[] contour(List<Vector2D> vertices)
+	{
+		double[] xy = new double[vertices.size() * 2];
+		for (int i = 0; i < vertices.size(); i++)
+		{
+			xy[2 * i] = vertices.get(i).x();
+			xy[2 * i + 1] = vertices.get(i).y();
+		}
+		return xy;
+	}
+
+	/** The region the contours enclose under the even-odd fill rule. */
+	private static CrossSection evenOdd(List<double[]> contours)
+	{
+		try (Polygons polygons = Polygons.of(contours))
+		{
+			return CrossSection.evenOdd(polygons);
+		}
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -199,18 +168,13 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		}
 		if (sections.isEmpty())
 		{
-			return new Geometry2DImpl(new CrossSection());
+			return new Geometry2DImpl(CrossSection.empty());
 		}
 		if (sections.size() == 1)
 		{
 			return new Geometry2DImpl(sections.get(0));
 		}
-		CrossSectionVector vec = new CrossSectionVector();
-		for (CrossSection cs : sections)
-		{
-			vec.pushBack(cs);
-		}
-		return new Geometry2DImpl(CrossSection.BatchBoolean(vec, OpType.Add));
+		return new Geometry2DImpl(CrossSection.batchBoolean(sections, OpType.ADD));
 	}
 
 	@Override
@@ -223,18 +187,13 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		}
 		if (sections.isEmpty())
 		{
-			return new Geometry2DImpl(new CrossSection());
+			return new Geometry2DImpl(CrossSection.empty());
 		}
 		if (sections.size() == 1)
 		{
 			return new Geometry2DImpl(sections.get(0));
 		}
-		CrossSectionVector vec = new CrossSectionVector();
-		for (CrossSection cs : sections)
-		{
-			vec.pushBack(cs);
-		}
-		return new Geometry2DImpl(CrossSection.BatchBoolean(vec, OpType.Intersect));
+		return new Geometry2DImpl(CrossSection.batchBoolean(sections, OpType.INTERSECT));
 	}
 
 	@Override
@@ -250,33 +209,22 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		{
 			return new Geometry2DImpl(filledCS);
 		}
-		// Union all cutouts, then subtract from filled
-		CrossSection cutoutUnion;
-		if (cutoutList.size() == 1)
-		{
-			cutoutUnion = cutoutList.get(0);
-		}
-		else
-		{
-			CrossSectionVector vec = new CrossSectionVector();
-			for (CrossSection cs : cutoutList)
-			{
-				vec.pushBack(cs);
-			}
-			cutoutUnion = CrossSection.BatchBoolean(vec, OpType.Add);
-		}
-		return new Geometry2DImpl(filledCS.subtract(cutoutUnion));
+		// filled minus all cutouts in one batch boolean (the first minus the rest)
+		List<CrossSection> all = new ArrayList<>(cutoutList.size() + 1);
+		all.add(filledCS);
+		all.addAll(cutoutList);
+		return new Geometry2DImpl(CrossSection.batchBoolean(all, OpType.SUBTRACT));
 	}
 
 	@Override
 	public Geometry2D hull2D(Iterable<Geometry2D> geometries)
 	{
-		CrossSectionVector vec = new CrossSectionVector();
+		List<CrossSection> sections = new ArrayList<>();
 		for (Geometry2D g : geometries)
 		{
-			vec.pushBack(((Geometry2DImpl) g).getCrossSection());
+			sections.add(((Geometry2DImpl) g).getCrossSection());
 		}
-		return new Geometry2DImpl(CrossSection.ConvexHull(vec));
+		return new Geometry2DImpl(CrossSection.batchHull(sections));
 	}
 
 	@Override
@@ -285,7 +233,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		// Union all geometries first
 		CrossSection combined = unionCrossSections(geometries);
 		// chamfer=false → Miter (sharp corners), chamfer=true → Square (chamfered)
-		int joinType = chamfer ? 0 : 2; // Square=0, Miter=2
+		JoinType joinType = chamfer ? JoinType.SQUARE : JoinType.MITER;
 		return new Geometry2DImpl(combined.offset(delta, joinType, 2.0, 0));
 	}
 
@@ -293,8 +241,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	public Geometry2D offsetRound2D(double radius, int angularResolution, Iterable<Geometry2D> geometries)
 	{
 		CrossSection combined = unionCrossSections(geometries);
-		// Round=1
-		return new Geometry2DImpl(combined.offset(radius, 1, 2.0, angularResolution));
+		return new Geometry2DImpl(combined.offset(radius, JoinType.ROUND, 2.0, angularResolution));
 	}
 
 	private CrossSection unionCrossSections(Iterable<Geometry2D> geometries)
@@ -306,18 +253,13 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		}
 		if (sections.isEmpty())
 		{
-			return new CrossSection();
+			return CrossSection.empty();
 		}
 		if (sections.size() == 1)
 		{
 			return sections.get(0);
 		}
-		CrossSectionVector vec = new CrossSectionVector();
-		for (CrossSection cs : sections)
-		{
-			vec.pushBack(cs);
-		}
-		return CrossSection.BatchBoolean(vec, OpType.Add);
+		return CrossSection.batchBoolean(sections, OpType.ADD);
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -330,7 +272,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		double flatness = angularResolutionToFlatness(angularResolution);
 		CrossSection glyph = glyphToCrossSection(ch, flatness);
 		double scale = width * textScale;
-		CrossSection scaled = glyph.scale(new DoubleVec2(scale, scale));
+		CrossSection scaled = glyph.scale(scale, scale);
 		return new Geometry2DImpl(scaled);
 	}
 
@@ -341,7 +283,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		CrossSection glyph = glyphToCrossSection(ch, flatness);
 		double scaleX = textScale * width;
 		double scaleY = textScale * 0.5 * height;
-		CrossSection scaled = glyph.scale(new DoubleVec2(scaleX, scaleY));
+		CrossSection scaled = glyph.scale(scaleX, scaleY);
 		return new Geometry2DImpl(scaled);
 	}
 
@@ -373,8 +315,8 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		AffineTransform yFlip = new AffineTransform(1, 0, 0, -1, 0, 0);
 		PathIterator pi = outline.getPathIterator(yFlip, flatness);
 
-		Polygons polygons = new Polygons();
-		SimplePolygon currentPoly = null;
+		List<double[]> contours = new ArrayList<>();
+		List<Double> current = null;
 		double[] coords = new double[6];
 
 		while (!pi.isDone())
@@ -383,57 +325,64 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			switch (type)
 			{
 				case PathIterator.SEG_MOVETO:
-					if (currentPoly != null && currentPoly.size() > 0)
-					{
-						polygons.pushBack(currentPoly);
-					}
-					currentPoly = new SimplePolygon();
-					currentPoly.pushBack(new DoubleVec2(coords[0], coords[1]));
+					addContour(contours, current);
+					current = new ArrayList<>();
+					current.add(coords[0]);
+					current.add(coords[1]);
 					break;
 
 				case PathIterator.SEG_LINETO:
-					if (currentPoly != null)
+					if (current != null)
 					{
-						currentPoly.pushBack(new DoubleVec2(coords[0], coords[1]));
+						current.add(coords[0]);
+						current.add(coords[1]);
 					}
 					break;
 
 				case PathIterator.SEG_CLOSE:
-					if (currentPoly != null && currentPoly.size() > 0)
-					{
-						polygons.pushBack(currentPoly);
-						currentPoly = null;
-					}
+					addContour(contours, current);
+					current = null;
 					break;
 
 				case PathIterator.SEG_QUADTO:
-					if (currentPoly != null)
+					if (current != null)
 					{
-						currentPoly.pushBack(new DoubleVec2(coords[2], coords[3]));
+						current.add(coords[2]);
+						current.add(coords[3]);
 					}
 					break;
 
 				case PathIterator.SEG_CUBICTO:
-					if (currentPoly != null)
+					if (current != null)
 					{
-						currentPoly.pushBack(new DoubleVec2(coords[4], coords[5]));
+						current.add(coords[4]);
+						current.add(coords[5]);
 					}
 					break;
 			}
 			pi.next();
 		}
+		addContour(contours, current);
 
-		if (currentPoly != null && currentPoly.size() > 0)
+		if (contours.isEmpty())
 		{
-			polygons.pushBack(currentPoly);
+			return CrossSection.empty();
 		}
+		return evenOdd(contours);
+	}
 
-		if (polygons.size() == 0)
+	private static void addContour(List<double[]> contours, List<Double> xy)
+	{
+		if (xy == null || xy.isEmpty())
 		{
-			return new CrossSection();
+			return;
 		}
-
-		return new CrossSection(polygons, 0);
+		double[] arr = new double[xy.size()];
+		for (int i = 0; i < arr.length; i++)
+		{
+			arr[i] = xy.get(i);
+		}
+		contours.add(arr);
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -504,7 +453,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			flatVerts[i * 3 + 2] = (float) v.z();
 		}
 
-		long[] flatTris = new long[triangles.size() * 3];
+		int[] flatTris = new int[triangles.size() * 3];
 		for (int i = 0; i < triangles.size(); i++)
 		{
 			int[] tri = triangles.get(i);
@@ -513,14 +462,12 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			flatTris[i * 3 + 2] = flip ? tri[1] : tri[2];
 		}
 
-		MeshGL mesh = new MeshGL();
-		mesh.numProp(3);
-		mesh.vertProperties(FloatVector.FromArray(flatVerts));
-		mesh.triVerts(UIntVector.FromArray(flatTris));
+		Manifold manifold;
 		// Vertices at the same position under different indices are welded, as OpenSCAD does.
-		mesh.Merge();
-
-		Manifold manifold = new Manifold(mesh);
+		try (MeshGL raw = MeshGL.of(flatVerts, 3, flatTris); MeshGL mesh = raw.merge())
+		{
+			manifold = solidOf(mesh);
+		}
 		int status = manifold.status();
 		if (status != 0)
 		{
@@ -531,13 +478,37 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		return new Geometry3DImpl(manifold);
 	}
 
+	/**
+	 * A solid from a mesh, without the mesh's degenerate (zero-area) triangles, which
+	 * would otherwise end up in STL and 3MF output. An invalid mesh gives an empty
+	 * solid whose status() says why.
+	 */
+	static Manifold solidOf(MeshGL mesh)
+	{
+		return clean(Manifold.of(mesh));
+	}
+
+	/**
+	 * {@code raw} without degenerate triangles; {@code raw} is freed. Manifold 4 keeps
+	 * them in solids built from meshes, extrusions and revolutions (e.g. the slivers at
+	 * the poles of a revolved sphere), where 3.x removed them.
+	 */
+	private static Manifold clean(Manifold raw)
+	{
+		try (raw)
+		{
+			return raw.removeDegenerates();
+		}
+	}
+
 	private static String manifoldError(int status)
 	{
 		// manifold::Manifold::Error, in declaration order
 		String[] names = {"NoError", "NonFiniteVertex", "NotManifold: the polyhedron is not a closed manifold",
 				"VertexOutOfBounds", "PropertiesWrongLength", "MissingPositionProperties",
 				"MergeVectorsDifferentLengths", "MergeIndexOutOfBounds", "TransformWrongLength",
-				"RunIndexWrongLength", "FaceIDWrongLength", "InvalidConstruction"};
+				"RunIndexWrongLength", "FaceIDWrongLength", "InvalidConstruction", "ResultTooLarge",
+				"InvalidTangents", "Cancelled"};
 		return status >= 0 && status < names.length ? names[status] : "error code " + status;
 	}
 
@@ -549,9 +520,11 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	public Geometry3D linearExtrude(double height, Angle twist, double scale, int slices, boolean centerZ, Geometry2D geometry)
 	{
 		CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
-		Polygons polys = cs.toPolygons();
-		Manifold extruded = Manifold.Extrude(polys, (float) height, slices,
-				(float) twist.asDegrees(), new DoubleVec2(scale, scale));
+		Manifold extruded;
+		try (Polygons polys = cs.toPolygons())
+		{
+			extruded = clean(Manifold.extrude(polys, height, slices, twist.asDegrees(), scale, scale));
+		}
 		if (centerZ)
 		{
 			extruded = extruded.translate(0, 0, -height / 2.0);
@@ -563,9 +536,11 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	public Geometry3D linearExtrude(double height, boolean centerZ, Geometry2D geometry)
 	{
 		CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
-		Polygons polys = cs.toPolygons();
-		Manifold extruded = Manifold.Extrude(polys, (float) height, 1, 0.0f,
-				new DoubleVec2(1.0, 1.0));
+		Manifold extruded;
+		try (Polygons polys = cs.toPolygons())
+		{
+			extruded = clean(Manifold.extrude(polys, height, 1, 0.0, 1.0, 1.0));
+		}
 		if (centerZ)
 		{
 			extruded = extruded.translate(0, 0, -height / 2.0);
@@ -577,9 +552,10 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	public Geometry3D rotateExtrude(Angle angle, int angularResolution, Geometry2D geometry)
 	{
 		CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
-		Polygons polys = cs.toPolygons();
-		Manifold revolved = Manifold.Revolve(polys, angularResolution, (float) angle.asDegrees());
-		return new Geometry3DImpl(revolved);
+		try (Polygons polys = cs.toPolygons())
+		{
+			return new Geometry3DImpl(clean(Manifold.revolve(polys, angularResolution, angle.asDegrees())));
+		}
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -593,19 +569,20 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		if (m.isEmpty())
 		{
 			// Manifold's native slice() throws "Vec out of range" on an empty solid
-			return new Geometry2DImpl(new CrossSection());
+			return new Geometry2DImpl(CrossSection.empty());
 		}
-		Polygons polys;
-		if (cutAtZeroZ)
+		try (Polygons polys = cutAtZeroZ ? m.slice(0) : m.project())
 		{
-			polys = m.slice();
+			if (cutAtZeroZ)
+			{
+				return new Geometry2DImpl(CrossSection.evenOdd(polys));
+			}
+			// Manifold 4's project() no longer simplifies; 1e-6 gives the 3.x outline.
+			try (CrossSection outline = CrossSection.evenOdd(polys))
+			{
+				return new Geometry2DImpl(outline.simplify(1e-6));
+			}
 		}
-		else
-		{
-			polys = m.project();
-		}
-		CrossSection cs = new CrossSection(polys, 0); // EvenOdd fill rule
-		return new Geometry2DImpl(cs);
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -674,18 +651,13 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		}
 		if (manifolds.isEmpty())
 		{
-			return new Geometry3DImpl(new Manifold());
+			return new Geometry3DImpl(Manifold.empty());
 		}
 		if (manifolds.size() == 1)
 		{
 			return new Geometry3DImpl(manifolds.get(0));
 		}
-		ManifoldVector vec = new ManifoldVector();
-		for (Manifold m : manifolds)
-		{
-			vec.pushBack(m);
-		}
-		return new Geometry3DImpl(Manifold.BatchBoolean(vec, OpType.Add));
+		return new Geometry3DImpl(Manifold.batchBoolean(manifolds, OpType.ADD));
 	}
 
 	@Override
@@ -698,18 +670,13 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		}
 		if (manifolds.isEmpty())
 		{
-			return new Geometry3DImpl(new Manifold());
+			return new Geometry3DImpl(Manifold.empty());
 		}
 		if (manifolds.size() == 1)
 		{
 			return new Geometry3DImpl(manifolds.get(0));
 		}
-		ManifoldVector vec = new ManifoldVector();
-		for (Manifold m : manifolds)
-		{
-			vec.pushBack(m);
-		}
-		return new Geometry3DImpl(Manifold.BatchBoolean(vec, OpType.Intersect));
+		return new Geometry3DImpl(Manifold.batchBoolean(manifolds, OpType.INTERSECT));
 	}
 
 	@Override
@@ -725,32 +692,22 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		{
 			return new Geometry3DImpl(filledM);
 		}
-		Manifold cutoutUnion;
-		if (cutoutList.size() == 1)
-		{
-			cutoutUnion = cutoutList.get(0);
-		}
-		else
-		{
-			ManifoldVector vec = new ManifoldVector();
-			for (Manifold m : cutoutList)
-			{
-				vec.pushBack(m);
-			}
-			cutoutUnion = Manifold.BatchBoolean(vec, OpType.Add);
-		}
-		return new Geometry3DImpl(filledM.subtract(cutoutUnion));
+		// solid minus all cutouts in one batch boolean (the first minus the rest)
+		List<Manifold> all = new ArrayList<>(cutoutList.size() + 1);
+		all.add(filledM);
+		all.addAll(cutoutList);
+		return new Geometry3DImpl(Manifold.batchBoolean(all, OpType.SUBTRACT));
 	}
 
 	@Override
 	public Geometry3D hull3D(Iterable<Geometry3D> geometries)
 	{
-		ManifoldVector vec = new ManifoldVector();
+		List<Manifold> manifolds = new ArrayList<>();
 		for (Geometry3D g : geometries)
 		{
-			vec.pushBack(((Geometry3DImpl) g).getManifold());
+			manifolds.add(((Geometry3DImpl) g).getManifold());
 		}
-		return new Geometry3DImpl(Manifold.ConvexHull(vec));
+		return new Geometry3DImpl(Manifold.batchHull(manifolds));
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -799,8 +756,11 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	{
 		// Extrude 2D to thin 3D shape for visualization
 		CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
-		Polygons polys = cs.toPolygons();
-		Manifold extruded = Manifold.Extrude(polys, 1.0f, 1, 0.0f, new DoubleVec2(1.0, 1.0));
+		Manifold extruded;
+		try (Polygons polys = cs.toPolygons())
+		{
+			extruded = Manifold.extrude(polys, 1.0, 1, 0.0, 1.0, 1.0);
+		}
 		try
 		{
 			STLWriter.write("STL/View" + windowID + ".stl", extruded);
@@ -850,8 +810,10 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	@Override
 	public Geometry3D loadSTL(String fileName) throws IOException
 	{
-		MeshGL mesh = STLWriter.read(fileName);
-		return new Geometry3DImpl(new Manifold(mesh));
+		try (MeshGL mesh = STLWriter.read(fileName))
+		{
+			return new Geometry3DImpl(solidOf(mesh));
+		}
 	}
 
 	@Override
@@ -884,13 +846,21 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 
 	private static ThreeMF.Mesh toMesh(Manifold manifold)
 	{
-		MeshGL mesh = manifold.getMesh();
-		int numProp = mesh.numProp();
-		int numVert = mesh.NumVert();
-		// An empty std::vector has a null data() pointer, which the bindings'
-		// toFloatArray()/toIntArray() dereference, so empty meshes are special-cased.
-		float[] props = mesh.vertProperties().empty() ? new float[0] : mesh.vertProperties().toFloatArray();
-		int[] tris = mesh.triVerts().empty() ? new int[0] : mesh.triVerts().toIntArray();
+		int numProp;
+		int numVert;
+		float[] props;
+		int[] tris;
+		int[] runIndex;
+		int[] runOriginalID;
+		try (MeshGL mesh = manifold.getMesh())
+		{
+			numProp = mesh.numProp();
+			numVert = mesh.numVert();
+			props = mesh.vertProperties();
+			tris = mesh.triVerts();
+			runIndex = mesh.runIndex();
+			runOriginalID = mesh.runOriginalID();
+		}
 		float[] xyz = new float[numVert * 3];
 		for (int i = 0; i < numVert; i++)
 		{
@@ -904,8 +874,6 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		int numTri = tris.length / 3;
 		List<double[]> colors = new ArrayList<>();
 		int[] triangleColor = null;
-		int[] runIndex = mesh.runIndex().empty() ? new int[0] : mesh.runIndex().toIntArray();
-		int[] runOriginalID = mesh.runOriginalID().empty() ? new int[0] : mesh.runOriginalID().toIntArray();
 		Map<String, Integer> colorIndex = new LinkedHashMap<>();
 		for (int r = 0; r < runOriginalID.length && r + 1 < runIndex.length; r++)
 		{
@@ -995,13 +963,9 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			{
 				throw new IllegalStateException(EMPTY_BOUNDS_MESSAGE);
 			}
-			manifold3d.manifold.Rect bounds = crossSection.bounds();
-			DoubleVec2 center = bounds.Center();
-			DoubleVec2 size = bounds.Size();
-			double halfW = size.x() / 2.0;
-			double halfH = size.y() / 2.0;
-			min = new Vector2DImpl(center.x() - halfW, center.y() - halfH);
-			max = new Vector2DImpl(center.x() + halfW, center.y() + halfH);
+			double[] b = crossSection.bounds();
+			min = new Vector2DImpl(b[0], b[1]);
+			max = new Vector2DImpl(b[2], b[3]);
 		}
 	}
 
@@ -1061,14 +1025,9 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			{
 				throw new IllegalStateException(EMPTY_BOUNDS_MESSAGE);
 			}
-			manifold3d.pub.Box bbox = manifold.boundingBox();
-			DoubleVec3 center = bbox.Center();
-			DoubleVec3 size = bbox.Size();
-			double halfX = size.x() / 2.0;
-			double halfY = size.y() / 2.0;
-			double halfZ = size.z() / 2.0;
-			min = new Vector3DImpl(center.x() - halfX, center.y() - halfY, center.z() - halfZ);
-			max = new Vector3DImpl(center.x() + halfX, center.y() + halfY, center.z() + halfZ);
+			double[] b = manifold.boundingBox();
+			min = new Vector3DImpl(b[0], b[1], b[2]);
+			max = new Vector3DImpl(b[3], b[4], b[5]);
 		}
 	}
 
@@ -1256,7 +1215,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry2D transform(Geometry2D geometry)
 		{
 			CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
-			return new Geometry2DImpl(cs.translate(new DoubleVec2(x, y)));
+			return new Geometry2DImpl(cs.translate(x, y));
 		}
 
 		@Override
@@ -1308,7 +1267,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry2D transform(Geometry2D geometry)
 		{
 			CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
-			return new Geometry2DImpl(cs.rotate((float) (rad * RAD_TO_DEG)));
+			return new Geometry2DImpl(cs.rotate(rad * RAD_TO_DEG));
 		}
 
 		@Override
@@ -1351,7 +1310,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry2D transform(Geometry2D geometry)
 		{
 			CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
-			return new Geometry2DImpl(cs.scale(new DoubleVec2(sx, sy)));
+			return new Geometry2DImpl(cs.scale(sx, sy));
 		}
 
 		@Override
@@ -1397,7 +1356,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry2D transform(Geometry2D geometry)
 		{
 			CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
-			return new Geometry2DImpl(cs.mirror(new DoubleVec2(normX, normY)));
+			return new Geometry2DImpl(cs.mirror(normX, normY));
 		}
 
 		@Override
@@ -1573,7 +1532,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry3D transform(Geometry3D geometry)
 		{
 			Manifold m = ((Geometry3DImpl) geometry).getManifold();
-			return new Geometry3DImpl(m.translate(new DoubleVec3(x, y, z)));
+			return new Geometry3DImpl(m.translate(x, y, z));
 		}
 	}
 
@@ -1614,7 +1573,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry3D transform(Geometry3D geometry)
 		{
 			Manifold m = ((Geometry3DImpl) geometry).getManifold();
-			return new Geometry3DImpl(m.rotate((float) (rad * RAD_TO_DEG), 0, 0));
+			return new Geometry3DImpl(m.rotate(rad * RAD_TO_DEG, 0, 0));
 		}
 	}
 
@@ -1655,7 +1614,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry3D transform(Geometry3D geometry)
 		{
 			Manifold m = ((Geometry3DImpl) geometry).getManifold();
-			return new Geometry3DImpl(m.rotate(0, (float) (rad * RAD_TO_DEG), 0));
+			return new Geometry3DImpl(m.rotate(0, rad * RAD_TO_DEG, 0));
 		}
 	}
 
@@ -1696,7 +1655,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry3D transform(Geometry3D geometry)
 		{
 			Manifold m = ((Geometry3DImpl) geometry).getManifold();
-			return new Geometry3DImpl(m.rotate(0, 0, (float) (rad * RAD_TO_DEG)));
+			return new Geometry3DImpl(m.rotate(0, 0, rad * RAD_TO_DEG));
 		}
 	}
 
@@ -1735,7 +1694,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry3D transform(Geometry3D geometry)
 		{
 			Manifold m = ((Geometry3DImpl) geometry).getManifold();
-			return new Geometry3DImpl(m.scale(new DoubleVec3(sx, sy, sz)));
+			return new Geometry3DImpl(m.scale(sx, sy, sz));
 		}
 	}
 
@@ -1778,7 +1737,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		public Geometry3D transform(Geometry3D geometry)
 		{
 			Manifold m = ((Geometry3DImpl) geometry).getManifold();
-			return new Geometry3DImpl(m.mirror(new DoubleVec3(normX, normY, normZ)));
+			return new Geometry3DImpl(m.mirror(normX, normY, normZ));
 		}
 	}
 }

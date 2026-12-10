@@ -1,11 +1,8 @@
 package org.abstractica.javacsg.impl.baseimpl.manifold;
 
-import manifold3d.FloatVector;
-import manifold3d.Manifold;
-import manifold3d.ManifoldVector;
-import manifold3d.UIntVector;
-import manifold3d.manifold.MeshGL;
-import manifold3d.pub.OpType;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.Manifold;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.MeshGL;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.OpType;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -304,34 +301,26 @@ final class ThreeMF
 			}
 		}
 
-		ManifoldVector solids = new ManifoldVector();
-		int count = 0;
+		List<Manifold> solids = new ArrayList<>();
 		for (int i = 0; i < xyzParts.size(); i++)
 		{
-			long[] tris = new long[triParts.get(i).length];
-			for (int k = 0; k < tris.length; k++)
+			Manifold solid;
+			try (MeshGL raw = MeshGL.of(xyzParts.get(i), 3, triParts.get(i)); MeshGL mesh = raw.merge())
 			{
-				tris[k] = triParts.get(i)[k];
+				solid = JavaCSGBaseManifoldImpl.solidOf(mesh);
 			}
-			MeshGL mesh = new MeshGL();
-			mesh.numProp(3);
-			mesh.vertProperties(FloatVector.FromArray(xyzParts.get(i)));
-			mesh.triVerts(UIntVector.FromArray(tris));
-			mesh.Merge();
-			Manifold solid = new Manifold(mesh);
 			if (solid.status() != 0)
 			{
 				throw new IOException(fileName + ": a mesh in the 3MF file is not a closed manifold " +
 						"(Manifold error code " + solid.status() + ")");
 			}
-			solids.pushBack(solid);
-			count++;
+			solids.add(solid);
 		}
-		if (count == 0)
+		if (solids.isEmpty())
 		{
-			return new Manifold();
+			return Manifold.empty();
 		}
-		return count == 1 ? solids.get(0) : Manifold.BatchBoolean(solids, OpType.Add);
+		return solids.size() == 1 ? solids.get(0) : Manifold.batchBoolean(solids, OpType.ADD);
 	}
 
 	private static void collect(Map<String, Element> objects, String id, double[] transform,

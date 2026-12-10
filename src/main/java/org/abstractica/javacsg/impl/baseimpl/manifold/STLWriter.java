@@ -1,7 +1,7 @@
 package org.abstractica.javacsg.impl.baseimpl.manifold;
 
-import manifold3d.Manifold;
-import manifold3d.manifold.MeshGL;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.Manifold;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.MeshGL;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -19,14 +19,17 @@ public class STLWriter
 {
 	public static void write(String fileName, Manifold manifold) throws IOException
 	{
-		MeshGL mesh = manifold.getMesh();
-		int numProp = mesh.numProp();
-		int numTri = mesh.NumTri();
-
-		// An empty std::vector has a null data() pointer, which the bindings'
-		// toFloatArray()/toIntArray() dereference, so empty meshes are special-cased.
-		float[] vertProps = mesh.vertProperties().empty() ? new float[0] : mesh.vertProperties().toFloatArray();
-		int[] triVerts = mesh.triVerts().empty() ? new int[0] : mesh.triVerts().toIntArray();
+		int numProp;
+		int numTri;
+		float[] vertProps;
+		int[] triVerts;
+		try (MeshGL mesh = manifold.getMesh())
+		{
+			numProp = mesh.numProp();
+			numTri = mesh.numTri();
+			vertProps = mesh.vertProperties();
+			triVerts = mesh.triVerts();
+		}
 
 		File file = new File(fileName);
 		File parent = file.getParentFile();
@@ -100,6 +103,7 @@ public class STLWriter
 		}
 	}
 
+	/** Reads a binary STL file as a mesh (vertices at identical positions shared). Close the mesh after use. */
 	public static MeshGL read(String fileName) throws IOException
 	{
 		byte[] data = Files.readAllBytes(Path.of(fileName));
@@ -113,7 +117,7 @@ public class STLWriter
 		// De-duplicate vertices using exact float bit representation as key
 		Map<String, Integer> vertexMap = new HashMap<>();
 		List<float[]> uniqueVerts = new ArrayList<>();
-		long[] triIndices = new long[numTri * 3];
+		int[] triIndices = new int[numTri * 3];
 
 		for (int t = 0; t < numTri; t++)
 		{
@@ -156,11 +160,6 @@ public class STLWriter
 			flatVerts[i * 3 + 2] = v[2];
 		}
 
-		MeshGL mesh = new MeshGL();
-		mesh.numProp(3);
-		mesh.vertProperties(manifold3d.FloatVector.FromArray(flatVerts));
-		mesh.triVerts(manifold3d.UIntVector.FromArray(triIndices));
-
-		return mesh;
+		return MeshGL.of(flatVerts, 3, triIndices);
 	}
 }
