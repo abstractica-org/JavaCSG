@@ -211,7 +211,7 @@ public final class NativeLoader
 	}
 
 	/** Makes {@code file} a complete copy of {@code bytes}, safely against concurrent JVMs. */
-	static void extract(byte[] bytes, String hash, Path file) throws IOException
+	public static void extract(byte[] bytes, String hash, Path file) throws IOException
 	{
 		if (matches(file, bytes.length, hash))
 		{
@@ -272,7 +272,7 @@ public final class NativeLoader
 		}
 	}
 
-	static String sha256(byte[] bytes)
+	public static String sha256(byte[] bytes)
 	{
 		try
 		{
