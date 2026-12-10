@@ -33,6 +33,7 @@ It belongs to the CSG family in abstractica-org, coordinated by the private proj
 
 - **Manifold gaps** (survey 2026-12-10): `minkowski2D/3D`, `load3MF`, `save3MF` throw; colour, `debugMark` and `disable` are ignored; text uses a Java system font; OpenSCAD-style `polyhedron3D` faces come out inside-out (volume −350 for 350); twist on linear extrusion may turn the other way.
 - **Manifold runs only on Linux x86_64**, and only with `libtbb12`, `libtbbmalloc2`, `libassimp5`, `libdraco8`, `libminizip1t64` and `libpugixml1v5` present; the macOS package the build asks for does not exist on Clojars, and there is no Windows support.
+- **Manifold `saveSTL` of an empty solid crashes** with a NullPointerException in `STLWriter.write` (found 2026-12-10, saving the intersection of two gears that do not touch); OpenSCAD writes an empty file.
 - The `AIDev` change to `SaveSTLExample` calls `save3MF`, which the Manifold backend refuses.
 - Manifold STL output changes triangle order between runs; the OpenSCAD script output is deterministic in a fresh JVM with caching off.
 - Consumers pin many versions: v0.1.2 (FunWithCubes), v1.4.0 (Quarto3D), v1.6.0 (most), `main-SNAPSHOT` (GearMaker). v1.6.0 renamed `color(...)` to `colorRGB(...)`.
