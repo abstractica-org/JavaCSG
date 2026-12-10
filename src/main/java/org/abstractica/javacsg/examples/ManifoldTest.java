@@ -1,6 +1,6 @@
 package org.abstractica.javacsg.examples;
 
-import manifold3d.Manifold;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.Manifold;
 import org.abstractica.javacsg.*;
 import org.abstractica.javacsg.impl.baseimpl.manifold.JavaCSGBaseManifoldImpl;
 
@@ -376,7 +376,7 @@ public class ManifoldTest
 
 	private static double getArea(Geometry2D geometry)
 	{
-		manifold3d.manifold.CrossSection cs =
+		org.abstractica.javacsg.impl.baseimpl.manifold.ffm.CrossSection cs =
 				((JavaCSGBaseManifoldImpl.Geometry2DImpl) geometry).getCrossSection();
 		return cs.area();
 	}

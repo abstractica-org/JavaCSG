@@ -22,11 +22,15 @@ JavaCSG csg = JavaCSGFactory.createDefault();
 
 ### Manifold (native)
 
-An alternative backend uses [Manifold](https://github.com/elalish/manifold) directly via native JNI bindings, providing fast in-memory CSG operations without requiring an external OpenSCAD installation. This backend is significantly faster for boolean operations and does not require any external tools.
+An alternative backend uses [Manifold](https://github.com/elalish/manifold) directly, calling its C API through Java's foreign function API (`java.lang.foreign`). It is significantly faster for boolean operations and needs no external tools: the Manifold library for Windows (x64), macOS (Apple silicon and Intel) and Linux (x64 and arm64) ships inside the JavaCSG jar, so adding the Maven dependency is all you do. Java 22 or newer is required.
 
 ```java
 JavaCSG csg = JavaCSGFactory.createManifold();
 ```
+
+Run your program with `--enable-native-access=ALL-UNNAMED`, or Java prints a warning when the backend loads its library (Java 22–25 warn and carry on; a future Java will refuse). For an executable jar started with `java -jar`, put `Enable-Native-Access: ALL-UNNAMED` in its manifest instead.
+
+The library is extracted to a folder under the system temp directory on first use (`-Djavacsg.native.dir=<folder>` chooses another).
 
 **Supported:** All 2D/3D primitives, boolean operations, transformations, hull, linear/rotate extrude, text rendering, STL and 3MF I/O.
 

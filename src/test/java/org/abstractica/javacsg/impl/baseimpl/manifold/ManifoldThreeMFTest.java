@@ -1,6 +1,6 @@
 package org.abstractica.javacsg.impl.baseimpl.manifold;
 
-import manifold3d.Manifold;
+import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.Manifold;
 import org.abstractica.javacsg.Geometry3D;
 import org.abstractica.javacsg.JavaCSG;
 import org.abstractica.javacsg.JavaCSGFactory;
