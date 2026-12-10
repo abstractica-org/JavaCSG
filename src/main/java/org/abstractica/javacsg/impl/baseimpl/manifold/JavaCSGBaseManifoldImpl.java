@@ -520,10 +520,30 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	public Geometry3D linearExtrude(double height, Angle twist, double scale, int slices, boolean centerZ, Geometry2D geometry)
 	{
 		CrossSection cs = ((Geometry2DImpl) geometry).getCrossSection();
+		// As OpenSCAD's linear_extrude: a positive twist is clockwise seen from +z, and
+		// slices counts the segments along z. Manifold twists counter-clockwise and counts
+		// the cross-sections inserted between bottom and top. Mirroring the profile in y,
+		// twisting counter-clockwise and mirroring back gives the clockwise twist while
+		// keeping the diagonal Manifold splits each twisted side face along: negating the
+		// twist instead flips that diagonal, so the side faces cave in (a 90 degree twist
+		// of a 4x2 rectangle in 4 slices loses 18 % of its volume that way).
+		int nDivisions = Math.max(slices, 1) - 1;
 		Manifold extruded;
-		try (Polygons polys = cs.toPolygons())
+		if (twist.asDegrees() == 0)
 		{
-			extruded = clean(Manifold.extrude(polys, height, slices, twist.asDegrees(), scale, scale));
+			try (Polygons polys = cs.toPolygons())
+			{
+				extruded = clean(Manifold.extrude(polys, height, nDivisions, 0, scale, scale));
+			}
+		}
+		else
+		{
+			try (CrossSection mirrored = cs.mirror(0, 1);
+			     Polygons polys = mirrored.toPolygons();
+			     Manifold ccw = Manifold.extrude(polys, height, nDivisions, twist.asDegrees(), scale, scale))
+			{
+				extruded = clean(ccw.mirror(0, 1, 0));
+			}
 		}
 		if (centerZ)
 		{
