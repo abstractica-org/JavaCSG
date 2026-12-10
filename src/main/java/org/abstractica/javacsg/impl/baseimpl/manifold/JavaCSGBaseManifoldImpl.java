@@ -435,17 +435,61 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	/// 3D Polyhedron
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+	/**
+	 * Builds a polyhedron the way the OpenSCAD backend does: faces are expected in
+	 * OpenSCAD's winding (clockwise seen from outside), but faces wound the other
+	 * way give the same solid, because the winding is chosen from the sign of the
+	 * enclosed volume. Faces with more than three vertices may be concave; they
+	 * are triangulated by ear clipping. A polyhedron that is not a closed
+	 * manifold is rejected with an {@link IllegalArgumentException}.
+	 */
 	@Override
 	public Geometry3D polyhedron3D(Iterable<Vector3D> vertices, Iterable<? extends Iterable<Integer>> faces)
 	{
-		// Collect vertices
 		List<Vector3D> vertList = new ArrayList<>();
 		for (Vector3D v : vertices)
 		{
 			vertList.add(v);
 		}
 
-		// Flatten vertices into float array
+		List<int[]> triangles = new ArrayList<>();
+		int faceIndex = 0;
+		for (Iterable<Integer> face : faces)
+		{
+			List<Integer> faceVerts = new ArrayList<>();
+			for (Integer idx : face)
+			{
+				if (idx == null || idx < 0 || idx >= vertList.size())
+				{
+					throw new IllegalArgumentException("polyhedron3D: face " + faceIndex +
+							" refers to vertex " + idx + ", but there are only " + vertList.size() +
+							" vertices (valid indices are 0.." + (vertList.size() - 1) + ")");
+				}
+				faceVerts.add(idx);
+			}
+			if (faceVerts.size() < 3)
+			{
+				throw new IllegalArgumentException("polyhedron3D: face " + faceIndex +
+						" has " + faceVerts.size() + " vertices; a face needs at least 3");
+			}
+			PolygonTriangulator.triangulate(vertList, faceVerts, triangles);
+			++faceIndex;
+		}
+
+		// Signed volume by the divergence theorem. Manifold wants faces counter-clockwise
+		// seen from outside (positive volume); OpenSCAD's convention gives a negative one.
+		double signedVolume = 0;
+		for (int[] tri : triangles)
+		{
+			Vector3D a = vertList.get(tri[0]);
+			Vector3D b = vertList.get(tri[1]);
+			Vector3D c = vertList.get(tri[2]);
+			signedVolume += a.x() * (b.y() * c.z() - b.z() * c.y())
+					- a.y() * (b.x() * c.z() - b.z() * c.x())
+					+ a.z() * (b.x() * c.y() - b.y() * c.x());
+		}
+		boolean flip = signedVolume < 0;
+
 		float[] flatVerts = new float[vertList.size() * 3];
 		for (int i = 0; i < vertList.size(); i++)
 		{
@@ -455,37 +499,41 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			flatVerts[i * 3 + 2] = (float) v.z();
 		}
 
-		// Fan-triangulate faces and collect triangle indices
-		List<int[]> triangles = new ArrayList<>();
-		for (Iterable<Integer> face : faces)
-		{
-			List<Integer> faceVerts = new ArrayList<>();
-			for (int idx : face)
-			{
-				faceVerts.add(idx);
-			}
-			// Fan triangulation: first vertex connects to all other consecutive pairs
-			for (int i = 1; i < faceVerts.size() - 1; i++)
-			{
-				triangles.add(new int[]{faceVerts.get(0), faceVerts.get(i), faceVerts.get(i + 1)});
-			}
-		}
-
 		long[] flatTris = new long[triangles.size() * 3];
 		for (int i = 0; i < triangles.size(); i++)
 		{
 			int[] tri = triangles.get(i);
 			flatTris[i * 3] = tri[0];
-			flatTris[i * 3 + 1] = tri[1];
-			flatTris[i * 3 + 2] = tri[2];
+			flatTris[i * 3 + 1] = flip ? tri[2] : tri[1];
+			flatTris[i * 3 + 2] = flip ? tri[1] : tri[2];
 		}
 
 		MeshGL mesh = new MeshGL();
 		mesh.numProp(3);
 		mesh.vertProperties(FloatVector.FromArray(flatVerts));
 		mesh.triVerts(UIntVector.FromArray(flatTris));
+		// Vertices at the same position under different indices are welded, as OpenSCAD does.
+		mesh.Merge();
 
-		return new Geometry3DImpl(new Manifold(mesh));
+		Manifold manifold = new Manifold(mesh);
+		int status = manifold.status();
+		if (status != 0)
+		{
+			throw new IllegalArgumentException("polyhedron3D: Manifold rejected the polyhedron (" +
+					manifoldError(status) + "). The faces must form a closed manifold surface: " +
+					"every edge shared by exactly two faces, no holes, no self-intersections.");
+		}
+		return new Geometry3DImpl(manifold);
+	}
+
+	private static String manifoldError(int status)
+	{
+		// manifold::Manifold::Error, in declaration order
+		String[] names = {"NoError", "NonFiniteVertex", "NotManifold: the polyhedron is not a closed manifold",
+				"VertexOutOfBounds", "PropertiesWrongLength", "MissingPositionProperties",
+				"MergeVectorsDifferentLengths", "MergeIndexOutOfBounds", "TransformWrongLength",
+				"RunIndexWrongLength", "FaceIDWrongLength", "InvalidConstruction"};
+		return status >= 0 && status < names.length ? names[status] : "error code " + status;
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
