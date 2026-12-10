@@ -37,6 +37,12 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 {
 	private static final double RAD_TO_DEG = 180.0 / Math.PI;
 
+	// An empty geometry has no bounding box: Manifold reports NaN/infinite corners for it.
+	// The OpenSCAD backend fails here too (OpenSCAD refuses to export an empty object).
+	private static final String EMPTY_BOUNDS_MESSAGE =
+			"The geometry is empty, so it has no bounds (getMin/getMax). " +
+			"This happens e.g. for the intersection of solids that do not touch.";
+
 	private final Font awtFont;
 	private final FontRenderContext frc;
 	private final double textScale;
@@ -924,6 +930,10 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 
 		private void calculateMinMax()
 		{
+			if (crossSection.isEmpty())
+			{
+				throw new IllegalStateException(EMPTY_BOUNDS_MESSAGE);
+			}
 			manifold3d.manifold.Rect bounds = crossSection.bounds();
 			DoubleVec2 center = bounds.Center();
 			DoubleVec2 size = bounds.Size();
@@ -986,6 +996,10 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 
 		private void calculateMinMax()
 		{
+			if (manifold.isEmpty())
+			{
+				throw new IllegalStateException(EMPTY_BOUNDS_MESSAGE);
+			}
 			manifold3d.pub.Box bbox = manifold.boundingBox();
 			DoubleVec3 center = bbox.Center();
 			DoubleVec3 size = bbox.Size();

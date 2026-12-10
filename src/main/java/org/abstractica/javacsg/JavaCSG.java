@@ -1397,6 +1397,8 @@ public interface JavaCSG
 	 * @param xMax the maximum x-bound
 	 * @param geometry the {@link Geometry3D} to slice
 	 * @return a new sliced {@link Geometry3D}
+	 * @throws RuntimeException if the geometry is empty, since slicing uses its bounds
+	 *         (see {@link Geometry3D#getMin()})
 	 */
 	Geometry3D slice3DX(double xMin, double xMax, Geometry3D geometry);
 
@@ -1407,6 +1409,8 @@ public interface JavaCSG
 	 * @param yMax the maximum y-bound
 	 * @param geometry the {@link Geometry3D} to slice
 	 * @return a new sliced {@link Geometry3D}
+	 * @throws RuntimeException if the geometry is empty, since slicing uses its bounds
+	 *         (see {@link Geometry3D#getMin()})
 	 */
 	Geometry3D slice3DY(double yMin, double yMax, Geometry3D geometry);
 
@@ -1417,6 +1421,8 @@ public interface JavaCSG
 	 * @param zMax the maximum z-bound
 	 * @param geometry the {@link Geometry3D} to slice
 	 * @return a new sliced {@link Geometry3D}
+	 * @throws RuntimeException if the geometry is empty, since slicing uses its bounds
+	 *         (see {@link Geometry3D#getMin()})
 	 */
 	Geometry3D slice3DZ(double zMin, double zMax, Geometry3D geometry);
 
