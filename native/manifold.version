@@ -1,0 +1,3 @@
+# The Manifold release JavaCSG's native library is built from (native/build.sh).
+MANIFOLD_TAG=v4.0.0
+MANIFOLD_COMMIT=2800e3b453e4c16b4c28530d8cdaa6451d423369
