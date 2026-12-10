@@ -322,18 +322,6 @@ public class JavaCSGImpl implements JavaCSG
 	}
 
 	@Override
-	public Geometry2D minkowski2D(Iterable<Geometry2D> geometries)
-	{
-		return base.hull2D(geometries);
-	}
-
-	@Override
-	public Geometry2D minkowski2D(Geometry2D... geometries)
-	{
-		return base.minkowski2D(Arrays.asList(geometries));
-	}
-
-	@Override
 	public Geometry2D offset2D(double delta, boolean chamfer, Iterable<Geometry2D> geometries)
 	{
 		return base.offset2D(delta, chamfer, geometries);
@@ -918,18 +906,6 @@ public class JavaCSGImpl implements JavaCSG
 	}
 
 	@Override
-	public Geometry3D minkowski3D(Geometry3D... geometries)
-	{
-		return base.minkowski3D(Arrays.asList(geometries));
-	}
-
-	@Override
-	public Geometry3D minkowski3D(Iterable<Geometry3D> geometries)
-	{
-		return base.minkowski3D(geometries);
-	}
-
-	@Override
 	public Geometry3D color3D(Color color, Geometry3D geometry)
 	{
 		return base.color3D(color, geometry);
@@ -1260,6 +1236,26 @@ public class JavaCSGImpl implements JavaCSG
 	public void view(Geometry3D geometry, int windowID)
 	{
 		base.view(geometry, windowID);
+	}
+
+	@Override
+	public void viewF3D(Geometry3D geometry)
+	{
+		try
+		{
+			java.io.File stlDir = new java.io.File("STL");
+			if (!stlDir.exists()) stlDir.mkdirs();
+			java.io.File stlFile = java.io.File.createTempFile("view_", ".stl", stlDir);
+			//stlFile.deleteOnExit();
+			base.saveSTL(stlFile.getAbsolutePath(), geometry);
+			new ProcessBuilder("f3d", stlFile.getAbsolutePath())
+					.inheritIO()
+					.start();
+		}
+		catch (IOException e)
+		{
+			throw new RuntimeException("Could not view geometry with f3d", e);
+		}
 	}
 
 	@Override

@@ -135,18 +135,6 @@ public class JavaCSGBaseOpenSCADImpl implements JavaCSGBase
 	}
 
 	@Override
-	public Geometry2D minkowski2D(Iterable<Geometry2D> geometries)
-	{
-		OpenSCADGeometry2DFrom2D minkowsky = javaOpenSCAD.minkowsky2D();
-		for(Geometry2D geometry : geometries)
-		{
-			OpenSCADGeometry2D openSCADGeometry = ((Geometry2DImpl) geometry).getOpenSCADGeometry();
-			minkowsky.add(openSCADGeometry);
-		}
-		return new Geometry2DImpl(minkowsky);
-	}
-
-	@Override
 	public Geometry2D offset2D(double delta, boolean chamfer, Iterable<Geometry2D> geometries)
 	{
 		OpenSCADGeometry2DFrom2D offset = javaOpenSCAD.offset2D(delta, chamfer);
@@ -349,18 +337,6 @@ public class JavaCSGBaseOpenSCADImpl implements JavaCSGBase
 			hull.add(openSCADGeometry);
 		}
 		return new Geometry3DImpl(hull);
-	}
-
-	@Override
-	public Geometry3D minkowski3D(Iterable<Geometry3D> geometries)
-	{
-		OpenSCADGeometry3DFrom3D minkowsky = javaOpenSCAD.minkowsky3D();
-		for(Geometry3D geometry : geometries)
-		{
-			OpenSCADGeometry3D openSCADGeometry = ((Geometry3DImpl) geometry).getOpenSCADGeometry();
-			minkowsky.add(openSCADGeometry);
-		}
-		return new Geometry3DImpl(minkowsky);
 	}
 
 	@Override
