@@ -537,6 +537,11 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	public Geometry2D project(boolean cutAtZeroZ, Geometry3D geometry)
 	{
 		Manifold m = ((Geometry3DImpl) geometry).getManifold();
+		if (m.isEmpty())
+		{
+			// Manifold's native slice() throws "Vec out of range" on an empty solid
+			return new Geometry2DImpl(new CrossSection());
+		}
 		Polygons polys;
 		if (cutAtZeroZ)
 		{

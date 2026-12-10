@@ -206,8 +206,9 @@ mvn compile exec:java -Dexec.mainClass="org.abstractica.javacsg.examples.SphereT
 ```
 
 ### Testing Changes
-- No automated test suite exists in the repository
-- Primary verification: run examples and visually inspect results
+- JUnit 5 tests live in `src/test/java/` and run with `mvn verify` (Surefire passes `--enable-native-access=ALL-UNNAMED`)
+- The Manifold tests load native libraries (Intel TBB, assimp, ...); if they are not installed system-wide, run `LD_LIBRARY_PATH=/path/to/native/libs mvn verify`
+- Otherwise: run examples and visually inspect results
 - Examples generate OpenSCAD files in `OpenSCAD/` directory for inspection
 - Check output files in `STL/` directory for correctness
 

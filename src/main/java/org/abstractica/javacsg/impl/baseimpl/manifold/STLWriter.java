@@ -23,8 +23,10 @@ public class STLWriter
 		int numProp = mesh.numProp();
 		int numTri = mesh.NumTri();
 
-		float[] vertProps = mesh.vertProperties().toFloatArray();
-		int[] triVerts = mesh.triVerts().toIntArray();
+		// An empty std::vector has a null data() pointer, which the bindings'
+		// toFloatArray()/toIntArray() dereference, so empty meshes are special-cased.
+		float[] vertProps = mesh.vertProperties().empty() ? new float[0] : mesh.vertProperties().toFloatArray();
+		int[] triVerts = mesh.triVerts().empty() ? new int[0] : mesh.triVerts().toIntArray();
 
 		File file = new File(fileName);
 		File parent = file.getParentFile();
