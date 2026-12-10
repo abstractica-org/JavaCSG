@@ -10,7 +10,7 @@ import java.util.List;
  * <ul>
  *   <li>Creating and manipulating {@link Angle}, {@link Vector2D}, {@link Vector3D}, and polar coordinates.</li>
  *   <li>Constructing and transforming 2D and 3D {@link Geometry2D} and {@link Geometry3D} objects.</li>
- *   <li>Performing Boolean operations (union, intersection, difference), hull, and Minkowski operations on geometries.</li>
+ *   <li>Performing Boolean operations (union, intersection, difference) and hull operations on geometries.</li>
  *   <li>Extruding 2D geometries into 3D, slicing 3D geometries, and converting between 2D and 3D.</li>
  *   <li>Creating and applying transformations via {@link Transform2D} and {@link Transform3D}.</li>
  *   <li>Loading and saving 3D models in STL format.</li>
@@ -447,22 +447,6 @@ public interface JavaCSG
 	 * @return a new {@link Geometry2D} representing the hull
 	 */
 	Geometry2D hull2D(Geometry2D... geometries);
-
-	/**
-	 * Computes the Minkowski sum of multiple 2D geometries.
-	 *
-	 * @param geometries an {@link Iterable} of {@link Geometry2D}
-	 * @return a new {@link Geometry2D} representing the Minkowski sum
-	 */
-	Geometry2D minkowski2D(Iterable<Geometry2D> geometries);
-
-	/**
-	 * Computes the Minkowski sum of multiple 2D geometries.
-	 *
-	 * @param geometries an array of {@link Geometry2D}
-	 * @return a new {@link Geometry2D} representing the Minkowski sum
-	 */
-	Geometry2D minkowski2D(Geometry2D... geometries);
 
 	/**
 	 * Offsets 2D geometries by a certain delta, optionally creating a chamfered offset.
@@ -1127,22 +1111,6 @@ public interface JavaCSG
 	 */
 	Geometry3D hull3D(Iterable<Geometry3D> geometries);
 
-	/**
-	 * Computes the Minkowski sum of multiple 3D geometries.
-	 *
-	 * @param geometries an array of {@link Geometry3D}
-	 * @return a new {@link Geometry3D} representing the Minkowski sum
-	 */
-	Geometry3D minkowski3D(Geometry3D... geometries);
-
-	/**
-	 * Computes the Minkowski sum of multiple 3D geometries.
-	 *
-	 * @param geometries an {@link Iterable} of {@link Geometry3D}
-	 * @return a new {@link Geometry3D} representing the Minkowski sum
-	 */
-	Geometry3D minkowski3D(Iterable<Geometry3D> geometries);
-
 	////////////////////////////////////////////////////////////////////////////////////////////////
 	// Color 3D geometries
 	////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1397,6 +1365,8 @@ public interface JavaCSG
 	 * @param xMax the maximum x-bound
 	 * @param geometry the {@link Geometry3D} to slice
 	 * @return a new sliced {@link Geometry3D}
+	 * @throws RuntimeException if the geometry is empty, since slicing uses its bounds
+	 *         (see {@link Geometry3D#getMin()})
 	 */
 	Geometry3D slice3DX(double xMin, double xMax, Geometry3D geometry);
 
@@ -1407,6 +1377,8 @@ public interface JavaCSG
 	 * @param yMax the maximum y-bound
 	 * @param geometry the {@link Geometry3D} to slice
 	 * @return a new sliced {@link Geometry3D}
+	 * @throws RuntimeException if the geometry is empty, since slicing uses its bounds
+	 *         (see {@link Geometry3D#getMin()})
 	 */
 	Geometry3D slice3DY(double yMin, double yMax, Geometry3D geometry);
 
@@ -1417,6 +1389,8 @@ public interface JavaCSG
 	 * @param zMax the maximum z-bound
 	 * @param geometry the {@link Geometry3D} to slice
 	 * @return a new sliced {@link Geometry3D}
+	 * @throws RuntimeException if the geometry is empty, since slicing uses its bounds
+	 *         (see {@link Geometry3D#getMin()})
 	 */
 	Geometry3D slice3DZ(double zMin, double zMax, Geometry3D geometry);
 

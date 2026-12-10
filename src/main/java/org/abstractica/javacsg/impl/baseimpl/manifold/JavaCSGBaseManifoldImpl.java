@@ -32,10 +32,23 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.LinkedHashMap;
 
 public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 {
 	private static final double RAD_TO_DEG = 180.0 / Math.PI;
+
+	// Manifold original ID -> RGBA colour. Original IDs are unique in the process, so
+	// one map serves every backend instance; entries are a few bytes per color3D call.
+	private static final Map<Integer, double[]> COLORS = new ConcurrentHashMap<>();
+
+	// An empty geometry has no bounding box: Manifold reports NaN/infinite corners for it.
+	// The OpenSCAD backend fails here too (OpenSCAD refuses to export an empty object).
+	private static final String EMPTY_BOUNDS_MESSAGE =
+			"The geometry is empty, so it has no bounds (getMin/getMax). " +
+			"This happens e.g. for the intersection of solids that do not touch.";
 
 	private final Font awtFont;
 	private final FontRenderContext frc;
@@ -267,14 +280,6 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	}
 
 	@Override
-	public Geometry2D minkowski2D(Iterable<Geometry2D> geometries)
-	{
-		throw new UnsupportedOperationException(
-				"minkowski2D is not supported by the Manifold backend. " +
-				"Use the OpenSCAD backend for Minkowski sum operations.");
-	}
-
-	@Override
 	public Geometry2D offset2D(double delta, boolean chamfer, Iterable<Geometry2D> geometries)
 	{
 		// Union all geometries first
@@ -435,17 +440,61 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	/// 3D Polyhedron
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+	/**
+	 * Builds a polyhedron the way the OpenSCAD backend does: faces are expected in
+	 * OpenSCAD's winding (clockwise seen from outside), but faces wound the other
+	 * way give the same solid, because the winding is chosen from the sign of the
+	 * enclosed volume. Faces with more than three vertices may be concave; they
+	 * are triangulated by ear clipping. A polyhedron that is not a closed
+	 * manifold is rejected with an {@link IllegalArgumentException}.
+	 */
 	@Override
 	public Geometry3D polyhedron3D(Iterable<Vector3D> vertices, Iterable<? extends Iterable<Integer>> faces)
 	{
-		// Collect vertices
 		List<Vector3D> vertList = new ArrayList<>();
 		for (Vector3D v : vertices)
 		{
 			vertList.add(v);
 		}
 
-		// Flatten vertices into float array
+		List<int[]> triangles = new ArrayList<>();
+		int faceIndex = 0;
+		for (Iterable<Integer> face : faces)
+		{
+			List<Integer> faceVerts = new ArrayList<>();
+			for (Integer idx : face)
+			{
+				if (idx == null || idx < 0 || idx >= vertList.size())
+				{
+					throw new IllegalArgumentException("polyhedron3D: face " + faceIndex +
+							" refers to vertex " + idx + ", but there are only " + vertList.size() +
+							" vertices (valid indices are 0.." + (vertList.size() - 1) + ")");
+				}
+				faceVerts.add(idx);
+			}
+			if (faceVerts.size() < 3)
+			{
+				throw new IllegalArgumentException("polyhedron3D: face " + faceIndex +
+						" has " + faceVerts.size() + " vertices; a face needs at least 3");
+			}
+			PolygonTriangulator.triangulate(vertList, faceVerts, triangles);
+			++faceIndex;
+		}
+
+		// Signed volume by the divergence theorem. Manifold wants faces counter-clockwise
+		// seen from outside (positive volume); OpenSCAD's convention gives a negative one.
+		double signedVolume = 0;
+		for (int[] tri : triangles)
+		{
+			Vector3D a = vertList.get(tri[0]);
+			Vector3D b = vertList.get(tri[1]);
+			Vector3D c = vertList.get(tri[2]);
+			signedVolume += a.x() * (b.y() * c.z() - b.z() * c.y())
+					- a.y() * (b.x() * c.z() - b.z() * c.x())
+					+ a.z() * (b.x() * c.y() - b.y() * c.x());
+		}
+		boolean flip = signedVolume < 0;
+
 		float[] flatVerts = new float[vertList.size() * 3];
 		for (int i = 0; i < vertList.size(); i++)
 		{
@@ -455,37 +504,41 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			flatVerts[i * 3 + 2] = (float) v.z();
 		}
 
-		// Fan-triangulate faces and collect triangle indices
-		List<int[]> triangles = new ArrayList<>();
-		for (Iterable<Integer> face : faces)
-		{
-			List<Integer> faceVerts = new ArrayList<>();
-			for (int idx : face)
-			{
-				faceVerts.add(idx);
-			}
-			// Fan triangulation: first vertex connects to all other consecutive pairs
-			for (int i = 1; i < faceVerts.size() - 1; i++)
-			{
-				triangles.add(new int[]{faceVerts.get(0), faceVerts.get(i), faceVerts.get(i + 1)});
-			}
-		}
-
 		long[] flatTris = new long[triangles.size() * 3];
 		for (int i = 0; i < triangles.size(); i++)
 		{
 			int[] tri = triangles.get(i);
 			flatTris[i * 3] = tri[0];
-			flatTris[i * 3 + 1] = tri[1];
-			flatTris[i * 3 + 2] = tri[2];
+			flatTris[i * 3 + 1] = flip ? tri[2] : tri[1];
+			flatTris[i * 3 + 2] = flip ? tri[1] : tri[2];
 		}
 
 		MeshGL mesh = new MeshGL();
 		mesh.numProp(3);
 		mesh.vertProperties(FloatVector.FromArray(flatVerts));
 		mesh.triVerts(UIntVector.FromArray(flatTris));
+		// Vertices at the same position under different indices are welded, as OpenSCAD does.
+		mesh.Merge();
 
-		return new Geometry3DImpl(new Manifold(mesh));
+		Manifold manifold = new Manifold(mesh);
+		int status = manifold.status();
+		if (status != 0)
+		{
+			throw new IllegalArgumentException("polyhedron3D: Manifold rejected the polyhedron (" +
+					manifoldError(status) + "). The faces must form a closed manifold surface: " +
+					"every edge shared by exactly two faces, no holes, no self-intersections.");
+		}
+		return new Geometry3DImpl(manifold);
+	}
+
+	private static String manifoldError(int status)
+	{
+		// manifold::Manifold::Error, in declaration order
+		String[] names = {"NoError", "NonFiniteVertex", "NotManifold: the polyhedron is not a closed manifold",
+				"VertexOutOfBounds", "PropertiesWrongLength", "MissingPositionProperties",
+				"MergeVectorsDifferentLengths", "MergeIndexOutOfBounds", "TransformWrongLength",
+				"RunIndexWrongLength", "FaceIDWrongLength", "InvalidConstruction"};
+		return status >= 0 && status < names.length ? names[status] : "error code " + status;
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -700,23 +753,29 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		return new Geometry3DImpl(Manifold.ConvexHull(vec));
 	}
 
-	@Override
-	public Geometry3D minkowski3D(Iterable<Geometry3D> geometries)
-	{
-		throw new UnsupportedOperationException(
-				"minkowski3D is not supported by the Manifold backend. " +
-				"Use the OpenSCAD backend for Minkowski sum operations.");
-	}
-
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
 	/// Color
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+	/**
+	 * Colours a solid. The solid becomes a new Manifold "original" (asOriginal), and its
+	 * original ID is mapped to the colour. Manifold keeps each original's ID on its
+	 * triangles through transforms and booleans, so on output every triangle can be
+	 * given its source's colour: a union keeps each part's colour, the faces a
+	 * difference cuts get the cutter's colour, and an outer colour replaces the
+	 * colours inside it (as in OpenSCAD).
+	 */
 	@Override
 	public Geometry3D color3D(Color color, Geometry3D geometry)
 	{
-		// Manifold doesn't support color rendering; pass through the geometry
-		return geometry;
+		Manifold m = ((Geometry3DImpl) geometry).getManifold();
+		if (m.isEmpty())
+		{
+			return geometry;
+		}
+		Manifold colored = m.asOriginal();
+		COLORS.put(colored.originalID(), new double[]{color.r(), color.g(), color.b(), color.a()});
+		return new Geometry3DImpl(colored);
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -809,15 +868,71 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	@Override
 	public Geometry3D load3MF(String fileName) throws IOException
 	{
-		throw new UnsupportedOperationException(
-				"load3MF is not supported by the Manifold backend.");
+		return new Geometry3DImpl(ThreeMF.read(fileName));
 	}
 
 	@Override
 	public void save3MF(String fileName, Geometry3D geometry) throws IOException
 	{
-		throw new UnsupportedOperationException(
-				"save3MF is not supported by the Manifold backend.");
+		if (!fileName.endsWith(".3mf"))
+		{
+			throw new IllegalArgumentException("File name must end with .3mf");
+		}
+		Manifold m = ((Geometry3DImpl) geometry).getManifold();
+		ThreeMF.write(fileName, toMesh(m));
+	}
+
+	private static ThreeMF.Mesh toMesh(Manifold manifold)
+	{
+		MeshGL mesh = manifold.getMesh();
+		int numProp = mesh.numProp();
+		int numVert = mesh.NumVert();
+		// An empty std::vector has a null data() pointer, which the bindings'
+		// toFloatArray()/toIntArray() dereference, so empty meshes are special-cased.
+		float[] props = mesh.vertProperties().empty() ? new float[0] : mesh.vertProperties().toFloatArray();
+		int[] tris = mesh.triVerts().empty() ? new int[0] : mesh.triVerts().toIntArray();
+		float[] xyz = new float[numVert * 3];
+		for (int i = 0; i < numVert; i++)
+		{
+			xyz[i * 3] = props[i * numProp];
+			xyz[i * 3 + 1] = props[i * numProp + 1];
+			xyz[i * 3 + 2] = props[i * numProp + 2];
+		}
+
+		// Per-triangle colour from the triangle runs: run r covers triVerts[runIndex[r], runIndex[r+1])
+		// and comes from the original with ID runOriginalID[r].
+		int numTri = tris.length / 3;
+		List<double[]> colors = new ArrayList<>();
+		int[] triangleColor = null;
+		int[] runIndex = mesh.runIndex().empty() ? new int[0] : mesh.runIndex().toIntArray();
+		int[] runOriginalID = mesh.runOriginalID().empty() ? new int[0] : mesh.runOriginalID().toIntArray();
+		Map<String, Integer> colorIndex = new LinkedHashMap<>();
+		for (int r = 0; r < runOriginalID.length && r + 1 < runIndex.length; r++)
+		{
+			double[] rgba = COLORS.get(runOriginalID[r]);
+			if (rgba == null)
+			{
+				continue;
+			}
+			if (triangleColor == null)
+			{
+				triangleColor = new int[numTri];
+				java.util.Arrays.fill(triangleColor, -1);
+			}
+			String key = ThreeMF.hexColor(rgba);
+			Integer index = colorIndex.get(key);
+			if (index == null)
+			{
+				index = colors.size();
+				colorIndex.put(key, index);
+				colors.add(rgba);
+			}
+			for (int t = runIndex[r] / 3; t < runIndex[r + 1] / 3; t++)
+			{
+				triangleColor[t] = index;
+			}
+		}
+		return new ThreeMF.Mesh(xyz, tris, colors, triangleColor);
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -876,6 +991,10 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 
 		private void calculateMinMax()
 		{
+			if (crossSection.isEmpty())
+			{
+				throw new IllegalStateException(EMPTY_BOUNDS_MESSAGE);
+			}
 			manifold3d.manifold.Rect bounds = crossSection.bounds();
 			DoubleVec2 center = bounds.Center();
 			DoubleVec2 size = bounds.Size();
@@ -938,6 +1057,10 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 
 		private void calculateMinMax()
 		{
+			if (manifold.isEmpty())
+			{
+				throw new IllegalStateException(EMPTY_BOUNDS_MESSAGE);
+			}
 			manifold3d.pub.Box bbox = manifold.boundingBox();
 			DoubleVec3 center = bbox.Center();
 			DoubleVec3 size = bbox.Size();

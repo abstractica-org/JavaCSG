@@ -212,6 +212,15 @@ mvn compile exec:java -Dexec.mainClass="org.abstractica.javacsg.examples.SphereT
 - Examples generate OpenSCAD files in `OpenSCAD/` directory for inspection
 - Check output files in `STL/` directory for correctness
 
+### Manifold backend: behaviour and remaining gaps
+`JavaCSGFactory.createManifold()` → `JavaCSGBaseManifoldImpl`. Pinned by the JUnit tests in `src/test/java/.../manifold/`:
+- `polyhedron3D` accepts OpenSCAD's winding (clockwise seen from outside) and the opposite one: the winding is picked from the sign of the enclosed volume (OpenSCAD itself makes an inside-out solid from the opposite winding). Concave faces are ear-clipped (`PolygonTriangulator`). Bad indices or a non-closed mesh throw `IllegalArgumentException`.
+- `getMin()/getMax()` (and `slice3DX/Y/Z`) on an empty geometry throw `IllegalStateException`; the OpenSCAD backend fails there too (OpenSCAD will not export an empty object).
+- `save3MF`/`load3MF` (`ThreeMF`): 3MF Core, one object + one build item, millimetres; empty geometry → model with no objects. `load3MF` ignores colour.
+- `color3D`: `asOriginal()` + a static map originalID → colour; per-triangle colour comes from MeshGL `runOriginalID`/`runIndex` and is written to 3MF as `<basematerials>` + `pid`/`p1`. Cut faces of a difference take the cutter's colour; an outer colour replaces inner ones; hull results are uncoloured (all as OpenSCAD). STL has no colour.
+- Still different from OpenSCAD: `debugMark`/`disable` are no-ops; text uses a Java system font; `view` writes `STL/View<n>.stl`; the twist direction of `linearExtrude` is not yet checked against OpenSCAD (the survey suspects it is reversed).
+- Minkowski sums were removed from the library in both backends (2026-12-10). The generated Javadoc site under `docs/` still lists them until it is regenerated.
+
 ## Javadoc and Documentation
 
 - **Comprehensive Javadoc**: Available at https://abstractica-org.github.io/JavaCSG
