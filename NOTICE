@@ -1,0 +1,30 @@
+JavaCSG
+Copyright 2022-2026 Tog Grundtvig
+
+This product includes third-party work:
+
+- Manifold v4.0.0 (https://github.com/elalish/manifold), Copyright The Manifold
+  Authors, Apache License 2.0. Built from source (native/) and compiled into the
+  native libraries in src/main/resources/natives/, which ship in the jar.
+  Licence text: src/main/resources/natives/LICENSE-manifold.txt
+  Manifold contains code from other projects, compiled into the same libraries:
+    - disjoint sets by Wenzel Jakob (zlib licence)
+    - SVD by wi-re (MIT)
+    - segment distance from NVIDIA PhysX (BSD 3-Clause)
+    - quickhull by Antti Kuukka (public domain)
+    - linalg.h by Sterling Orsten (public domain)
+    - trigonometry from FreeBSD msun via musl (Sun Microsystems notice)
+  Their notices: src/main/resources/natives/THIRD-PARTY-manifold.txt
+  Manifold v4.0.0 links no other library (no Clipper2, no TBB in this build).
+
+- JetBrains Mono Bold (https://github.com/JetBrains/JetBrainsMono), Copyright 2020
+  The JetBrains Mono Project Authors, SIL Open Font License 1.1.
+  File: src/main/resources/fonts/JetBrainsMono-Bold.ttf (added by PR #9), ships in
+  the jar.
+  Licence text: src/main/resources/fonts/OFL.txt
+
+- The generated Javadoc site in docs/ (not part of the library or the jar)
+  contains jQuery 3.6.1 and jQuery UI 1.13.2 (MIT; docs/legal/jquery.md,
+  docs/legal/jqueryUI.md) and javadoc's own scripts and stylesheet from the
+  OpenJDK, GPL 2.0 with the Classpath Exception (docs/legal/LICENSE,
+  docs/legal/ADDITIONAL_LICENSE_INFO, docs/legal/ASSEMBLY_EXCEPTION).

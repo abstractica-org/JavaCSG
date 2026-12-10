@@ -41,3 +41,11 @@ Run with `--enable-native-access=ALL-UNNAMED` to silence Java's native-access wa
 - [Knowledge tree](knowledge/)
 - [Open decisions](decisions/)
 - [For AI sessions](CLAUDE.md)
+
+## Licence
+
+Apache License 2.0 — see LICENSE. Copyright 2022-2026 Tog Grundtvig.
+
+- Bundles Manifold v4.0.0 (Apache-2.0) in its native libraries; licence and third-party notices in `src/main/resources/natives/`.
+- Bundles the font JetBrains Mono Bold (SIL OFL 1.1); licence text in `src/main/resources/fonts/OFL.txt`.
+- The generated Javadoc site in `docs/` contains jQuery and jQuery UI (MIT) and javadoc's own files (GPL-2.0 with Classpath Exception); see `docs/legal/`.
