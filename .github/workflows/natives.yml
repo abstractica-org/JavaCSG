@@ -1,0 +1,170 @@
+# Builds the Manifold native library for every supported platform, then runs the
+# Java test suite on each platform against the jar's natives/ assembled from those
+# builds: the proof that `JavaCSGFactory.createManifold()` works everywhere with
+# nothing but the Maven dependency.
+#
+# The libraries are cached by the hash of native/** (the build recipe and the pinned
+# Manifold commit), so they are rebuilt only when that changes. The committed copies
+# in src/main/resources/natives/ come from this workflow's `natives-all` artifact
+# (see native/README.md); the `compare` step prints whether they still match.
+name: natives
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: natives-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x86_64,   runner: ubuntu-24.04 }
+          - { platform: linux-aarch64,  runner: ubuntu-24.04-arm }
+          - { platform: macos-aarch64,  runner: macos-15 }
+          - { platform: macos-x86_64,   runner: macos-15-intel }
+          - { platform: windows-x86_64, runner: windows-2022 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache the built library
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: stage
+          key: manifoldc-${{ matrix.platform }}-${{ hashFiles('native/**') }}
+
+      - name: Build (Linux, manylinux_2_28 container)
+        if: steps.cache.outputs.cache-hit != 'true' && startsWith(matrix.platform, 'linux-')
+        run: native/build-linux-docker.sh "${PLATFORM#linux-}"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+
+      - name: Build (macOS, Windows)
+        if: steps.cache.outputs.cache-hit != 'true' && !startsWith(matrix.platform, 'linux-')
+        run: native/build.sh "${{ matrix.platform }}"
+
+      - name: Stage
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p stage
+          cp -R "src/main/resources/natives/${{ matrix.platform }}" stage/
+
+      - name: Inspect
+        run: |
+          ls -l stage/${{ matrix.platform }}
+          case "${{ matrix.platform }}" in
+            linux-*)
+              f=stage/${{ matrix.platform }}/libmanifoldc.so
+              echo "dynamic dependencies:"; objdump -p "$f" | grep NEEDED
+              echo "newest glibc symbol:"; objdump -T "$f" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1 ;;
+            macos-*)
+              f=stage/${{ matrix.platform }}/libmanifoldc.dylib
+              otool -L "$f"; lipo -info "$f"; otool -l "$f" | grep -A4 -E 'LC_BUILD_VERSION|LC_VERSION_MIN' | head -8 ;;
+            windows-*)
+              f=stage/${{ matrix.platform }}/manifoldc.dll
+              dumpbin=$(find "/c/Program Files/Microsoft Visual Studio" -name dumpbin.exe -path '*Hostx64/x64*' | head -1)
+              "$dumpbin" //DEPENDENTS "$f" | sed -n '/dependencies/,/Summary/p' ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-${{ matrix.platform }}
+          path: stage
+          if-no-files-found: error
+
+  assemble:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: natives-*
+          merge-multiple: true
+          path: built
+      - name: Compare with the committed libraries
+        run: |
+          for d in built/*/; do
+            p=$(basename "$d"); f=$(ls "$d")
+            new=$(sha256sum "$d$f" | cut -c1-16)
+            old=$(sha256sum "src/main/resources/natives/$p/$f" 2>/dev/null | cut -c1-16 || true)
+            echo "$p/$f: built $new, committed ${old:-none} $([ "$new" = "$old" ] && echo '(same)' || echo '(DIFFERENT)')"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-all
+          path: built
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Jar with all natives
+        run: |
+          rm -rf src/main/resources/natives && mkdir -p src/main/resources && cp -R built src/main/resources/natives
+          mvn -B -q package -DskipTests
+          ls -l target/*.jar
+          unzip -l target/JavaCSG-*[0-9].jar 'natives/*'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar
+          path: target/JavaCSG-*.jar
+
+  test:
+    name: test ${{ matrix.platform }} (JDK ${{ matrix.java }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x86_64,   runner: ubuntu-24.04,     java: '25' }
+          - { platform: linux-x86_64,   runner: ubuntu-24.04,     java: '22' }
+          - { platform: linux-aarch64,  runner: ubuntu-24.04-arm, java: '25' }
+          - { platform: macos-aarch64,  runner: macos-15,         java: '25' }
+          - { platform: macos-x86_64,   runner: macos-15-intel,   java: '25' }
+          - { platform: windows-x86_64, runner: windows-2022,     java: '25' }
+          - { platform: windows-x86_64, runner: windows-2022,     java: '22' }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the libraries built above (all platforms), not the committed ones
+        uses: actions/download-artifact@v4
+        with:
+          pattern: natives-*
+          merge-multiple: true
+          path: built
+      - run: rm -rf src/main/resources/natives && mkdir -p src/main/resources && cp -R built src/main/resources/natives && find src/main/resources/natives -type f
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: mvn verify (JUnit)
+        run: mvn -B verify
+      - name: ManifoldTest (36 checks), with --enable-native-access
+        run: |
+          mvn -B -q dependency:build-classpath -Dmdep.outputFile=cp.txt
+          sep=':'; [ "$RUNNER_OS" = Windows ] && sep=';'
+          java --enable-native-access=ALL-UNNAMED -cp "target/classes${sep}$(cat cp.txt)" org.abstractica.javacsg.examples.ManifoldTest
+      - name: Without --enable-native-access (what does this JDK say?)
+        run: |
+          sep=':'; [ "$RUNNER_OS" = Windows ] && sep=';'
+          java -cp "target/classes${sep}$(cat cp.txt)" org.abstractica.javacsg.examples.ManifoldTest > out.txt 2> err.txt; echo "exit code $?"
+          tail -1 out.txt; echo "--- stderr:"; cat err.txt
