@@ -7,7 +7,7 @@ This repository belongs to the CSG family in abstractica-org, coordinated by the
 ## Status
 
 
-**Being onboarded** — v1.6.0 (March 2025) is the release every project uses, and it renders through OpenSCAD. On `main`, Manifold is the default backend (ruled 2026-12-10, [decision](decisions/2026-12-10-manifold-becomes-the-default-backend.md)): its native library is bundled for Windows x64, macOS (Apple silicon and Intel) and Linux (x64 and arm64), and JUnit tests pin it. Not yet in a release. (2026-12-10)
+**v2.0.0** (10 December 2026) — Manifold is the default backend ([decision](decisions/2026-12-10-manifold-becomes-the-default-backend.md)): its native library is bundled for Windows x64, macOS (Apple silicon and Intel) and Linux (x64 and arm64), so nothing needs installing; `createOpenSCAD()` keeps the old backend. Minkowski sums are removed. Projects still on v1.6.0 keep OpenSCAD until they move up. (2026-12-10)
 
 ## Quick start
 
@@ -21,7 +21,7 @@ Needs Java 22 or newer, and nothing else — no OpenSCAD.
 <dependency>
     <groupId>com.github.abstractica-org</groupId>
     <artifactId>JavaCSG</artifactId>
-    <version>main-SNAPSHOT</version> <!-- v1.6.0 is the last release, on OpenSCAD -->
+    <version>v2.0.0</version>
 </dependency>
 ```
 
