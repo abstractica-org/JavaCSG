@@ -847,15 +847,37 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	@Override
 	public Geometry3D load3MF(String fileName) throws IOException
 	{
-		throw new UnsupportedOperationException(
-				"load3MF is not supported by the Manifold backend.");
+		return new Geometry3DImpl(ThreeMF.read(fileName));
 	}
 
 	@Override
 	public void save3MF(String fileName, Geometry3D geometry) throws IOException
 	{
-		throw new UnsupportedOperationException(
-				"save3MF is not supported by the Manifold backend.");
+		if (!fileName.endsWith(".3mf"))
+		{
+			throw new IllegalArgumentException("File name must end with .3mf");
+		}
+		Manifold m = ((Geometry3DImpl) geometry).getManifold();
+		ThreeMF.write(fileName, toMesh(m));
+	}
+
+	private static ThreeMF.Mesh toMesh(Manifold manifold)
+	{
+		MeshGL mesh = manifold.getMesh();
+		int numProp = mesh.numProp();
+		int numVert = mesh.NumVert();
+		// An empty std::vector has a null data() pointer, which the bindings'
+		// toFloatArray()/toIntArray() dereference, so empty meshes are special-cased.
+		float[] props = mesh.vertProperties().empty() ? new float[0] : mesh.vertProperties().toFloatArray();
+		int[] tris = mesh.triVerts().empty() ? new int[0] : mesh.triVerts().toIntArray();
+		float[] xyz = new float[numVert * 3];
+		for (int i = 0; i < numVert; i++)
+		{
+			xyz[i * 3] = props[i * numProp];
+			xyz[i * 3 + 1] = props[i * numProp + 1];
+			xyz[i * 3 + 2] = props[i * numProp + 2];
+		}
+		return new ThreeMF.Mesh(xyz, tris, List.of(), null);
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////

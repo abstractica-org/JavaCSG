@@ -28,9 +28,9 @@ An alternative backend uses [Manifold](https://github.com/elalish/manifold) dire
 JavaCSG csg = JavaCSGFactory.createManifold();
 ```
 
-**Supported:** All 2D/3D primitives, boolean operations, transformations, hull, linear/rotate extrude, text rendering, STL I/O.
+**Supported:** All 2D/3D primitives, boolean operations, transformations, hull, linear/rotate extrude, text rendering, STL and 3MF I/O.
 
-**Not supported:** 3MF I/O. Color is accepted but has no effect.
+**Not supported:** Color is accepted but has no effect.
 
 ## Features
 
