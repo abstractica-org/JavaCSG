@@ -2,6 +2,7 @@
 *.class
 /OpenSCAD/
 /target/
+/native/build/
 
 # Foundation session-logger state (per-session)
 sessions/state/

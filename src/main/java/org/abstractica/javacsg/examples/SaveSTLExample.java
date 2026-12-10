@@ -22,6 +22,6 @@ public class SaveSTLExample
 				true
 			);
 		csg.view(torus);
-		csg.saveSTL("C:/tmp/Torus.stl", torus);
+		csg.save3MF("./3MF/Torus.3mf", torus);
 	}
 }

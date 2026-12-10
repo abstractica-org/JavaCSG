@@ -3,11 +3,41 @@ Java Constructive Solid Geometry.
 
 **JavaCSG** is a Java framework for constructive solid geometry (CSG), geometric modeling, and manipulation of 2D and 3D shapes. It provides an extensive set of immutable operations and data types, including vectors, angles, transformations, and boolean operations on geometries. This makes JavaCSG suitable for computational geometry tasks, CAD/CAM applications, and procedural shape generation.
 
-## OpenSCAD
-JavaCSG uses OpenSCAD as its CSG-engine though [JavaOpenSCAD](https://github.com/abstractica-org/JavaOpenSCAD). For JavaCSG to work, OpenSCAD must be installed and available on the system path. JavaCSG uses the [manifold](https://github.com/elalish/manifold) engine in OpenSCAD which (as of when this was written) is only available in the development snapshot of OpenSCAD:
-[OpenSCAD development snapshot](https://openscad.org/downloads.html#snapshots)
+## What you need
 
-**Make sure to add OpenSCAD to the system path after installation and check that OpenSCAD can be called from a command prompt (windows) or a terminal (linux / mac)**
+- **Java 22 or newer.**
+- **Nothing else.** JavaCSG computes geometry with [Manifold](https://github.com/elalish/manifold), whose native library ships inside the JavaCSG jar for five platforms: Windows (x64), macOS (Apple silicon and Intel) and Linux (x64 and arm64). You do not need to install OpenSCAD.
+
+Run your program with the JVM option `--enable-native-access=ALL-UNNAMED` (in IntelliJ: *Run → Edit Configurations → VM options*). Without it Java prints a warning when JavaCSG loads Manifold; Java 22–25 warn and carry on, a future Java will refuse. For an executable jar started with `java -jar`, put `Enable-Native-Access: ALL-UNNAMED` in its manifest instead.
+
+The library is extracted to a folder under the system temp directory on first use (`-Djavacsg.native.dir=<folder>` chooses another).
+
+## CSG Backends
+
+JavaCSG has two backends, the engines that compute your geometry. You pick one when you create the `JavaCSG` object; the rest of your code is the same.
+
+### Manifold (default)
+
+```java
+JavaCSG csg = JavaCSGFactory.createDefault();   // same as JavaCSGFactory.createManifold()
+```
+
+Fast, in memory, nothing to install. Supports all 2D/3D primitives, boolean operations, transformations, hull, linear/rotate extrude, text, and STL and 3MF I/O. `csg.view(g)` writes `STL/View0.stl`, `View1.stl`, … for any STL viewer.
+
+**Colour:** `color3D` survives transforms and booleans (a difference gives the cut faces the cutter's colour; an outer colour replaces inner ones, as in OpenSCAD) and is written to 3MF as core `<basematerials>` with per-triangle `pid`/`p1`. STL has no colour.
+
+### OpenSCAD (optional)
+
+```java
+JavaCSG csg = JavaCSGFactory.createOpenSCAD();
+JavaCSG cached = JavaCSGFactory.createCached("cache");   // OpenSCAD, with csg.cache(g) results kept on disk between runs
+```
+
+Uses OpenSCAD as the engine through [JavaOpenSCAD](https://github.com/abstractica-org/JavaOpenSCAD). Choose it when you want text in OpenSCAD's fonts (Manifold uses a Java system font), a live OpenSCAD preview (`view(g)` writes `OpenSCAD/view0.scad`, which OpenSCAD reloads when it changes), or to compare the two backends.
+
+It needs OpenSCAD installed and on the system path. JavaCSG uses the manifold engine in OpenSCAD, which (as of when this was written) is only in the development snapshot: [OpenSCAD development snapshot](https://openscad.org/downloads.html#snapshots). **Check that `openscad` can be called from a command prompt (Windows) or a terminal (Linux / macOS).**
+
+Minkowski sums are no longer part of JavaCSG (removed 2026-12-10, in both backends).
 
 ## Features
 
@@ -18,7 +48,7 @@ JavaCSG uses OpenSCAD as its CSG-engine though [JavaOpenSCAD](https://github.com
   Work with both 2D and 3D geometries, convert between them, and apply transformations, extrusions, and projections.
 
 - **Boolean Operations & Modeling Tools:**  
-  Perform union, intersection, difference, hull, and Minkowski operations to create complex shapes from simpler primitives.
+  Perform union, intersection, difference and hull operations to create complex shapes from simpler primitives.
 
 - **Transformations:**  
   Apply translations, rotations, scaling, mirroring, and more through dedicated 2D and 3D transformation interfaces.
@@ -34,7 +64,9 @@ JavaCSG uses OpenSCAD as its CSG-engine though [JavaOpenSCAD](https://github.com
 
 ## Getting Started
 
-Add JavaCSG to your project using Maven or Gradle.
+Add JavaCSG to your project using Maven or Gradle. That is all the setup there is.
+
+v1.6.0, the release shown below, still defaults to OpenSCAD; Manifold becomes the default in the next release. Until it is tagged, use version `main-SNAPSHOT` for the bundled Manifold backend.
 
 **Maven Example:**
 
@@ -76,7 +108,8 @@ import java.io.IOException;
 public class Example {
     public static void main(String[] args) throws IOException
     {
-        JavaCSG csg = JavaCSGFactory.createDefault();
+        JavaCSG csg = JavaCSGFactory.createDefault();   // Manifold: nothing to install
+        // JavaCSG csg = JavaCSGFactory.createOpenSCAD(); // OpenSCAD on your path instead
 
         Geometry3D box = csg.box3D(10, 10, 10, true);
         Geometry3D sphere = csg.sphere3D(12, 64, true);
@@ -85,12 +118,9 @@ public class Example {
         // The 'intersection' now represents the shape where the box and sphere overlap.
 
         csg.view(intersection);
-        // This creates the file OpenSCAD/view0.scad that can be opened with OpenSCAD
-        // OpenSCAD will automatically update the view when the file is updated
+        // Creates STL/View0.stl (OpenSCAD backend: OpenSCAD/view0.scad for live preview)
 
         csg.saveSTL("STL/example.stl", intersection);
-        // This creates the file STL/example.stl
-        // For this to work OpenSCAD must be installed and in the system path
     }
 }
 ```

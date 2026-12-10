@@ -55,11 +55,24 @@
                                 org.abstractica.javacsg.impl:
                                 org.abstractica.javacsg.impl.baseimpl:
                                 org.abstractica.javacsg.impl.baseimpl.javaopenscad:
+                                org.abstractica.javacsg.impl.baseimpl.manifold:
+                                org.abstractica.javacsg.impl.baseimpl.manifold.ffm:
                                 org.abstractica.javacsg.examples
                             </excludePackageNames>
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+            <!-- Run JUnit 5 tests. The Manifold backend calls its native library
+                 (bundled under src/main/resources/natives/) through the FFM API;
+                 the flag keeps the JVM from warning about native access. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+                <configuration>
+                    <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+                </configuration>
             </plugin>
         </plugins>
     </build>
@@ -76,6 +89,12 @@
             <artifactId>JavaOpenSCAD</artifactId>
             <!--suppress MavenModelInspection -->
             <version>v0.6.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.11.4</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
