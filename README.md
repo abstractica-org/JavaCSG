@@ -1,14 +1,16 @@
 # JavaCSG
 
-JavaCSG is a Java library for modelling 3D-printable parts by constructive solid geometry: 2D and 3D primitives, union, difference, intersection, hull, extrusions, transforms, text, and STL/3MF output, with immutable values throughout. It is the base of the building systems (SmartCubes, the click system) and of the 3D-printed railway's parts. Rendering goes through OpenSCAD (via JavaOpenSCAD) or through a native Manifold backend that needs no OpenSCAD.
+JavaCSG is a Java library for modelling 3D-printable parts by constructive solid geometry: 2D and 3D primitives, union, difference, intersection, hull, extrusions, transforms, text, and STL/3MF output, with immutable values throughout. It is the base of the building systems (SmartCubes, the click system) and of the 3D-printed railway's parts. Geometry is computed by [Manifold](https://github.com/elalish/manifold), bundled in the jar, so there is nothing to install; OpenSCAD is available as an optional second backend.
 
 This repository belongs to the CSG family in abstractica-org, coordinated by the private project `csgworkshop` (its `PLAN.md` and `survey/2026-12-10/base.md`).
 
 ## Status
 
-**Being onboarded** — v1.6.0 (March 2025) is the release every project uses; `main` was last changed in October 2025. The Manifold backend (from branch `AIDev`, merged 2026-12-10) bundles its native library for five platforms and is pinned by JUnit tests. (2026-12-10)
+**Being onboarded** — v1.6.0 (March 2025) is the release every project uses, and it renders through OpenSCAD. On `main`, Manifold is the default backend (ruled 2026-12-10, [decision](decisions/2026-12-10-manifold-becomes-the-default-backend.md)): its native library is bundled for Windows x64, macOS (Apple silicon and Intel) and Linux (x64 and arm64), and JUnit tests pin it. Not yet in a release. (2026-12-10)
 
 ## Quick start
+
+Needs Java 22 or newer, and nothing else — no OpenSCAD.
 
 ```xml
 <repositories>
@@ -17,9 +19,17 @@ This repository belongs to the CSG family in abstractica-org, coordinated by the
 <dependency>
     <groupId>com.github.abstractica-org</groupId>
     <artifactId>JavaCSG</artifactId>
-    <version>v1.6.0</version>
+    <version>main-SNAPSHOT</version> <!-- v1.6.0 is the last release, on OpenSCAD -->
 </dependency>
 ```
+
+```java
+JavaCSG csg = JavaCSGFactory.createDefault();   // Manifold
+Geometry3D part = csg.difference3D(csg.box3D(10, 10, 10, true), csg.sphere3D(6, 64, true));
+csg.saveSTL("STL/part.stl", part);
+```
+
+Run with `--enable-native-access=ALL-UNNAMED` to silence Java's native-access warning. Want OpenSCAD's fonts, its live preview, or a comparison? `JavaCSGFactory.createOpenSCAD()` uses OpenSCAD instead (it must be on your path). Minkowski sums are gone from both backends. More in the [guide](docs/guide.md).
 
 ## Documentation
 
