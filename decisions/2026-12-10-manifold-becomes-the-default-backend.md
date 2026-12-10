@@ -1,7 +1,7 @@
 ---
 id: 2026-12-10-manifold-becomes-the-default-backend
 title: "Make Manifold JavaCSG's default backend and remove minkowski"
-status: ruled
+status: done
 stakes: high
 confidence: 85
 opened: 2026-12-10
@@ -60,3 +60,23 @@ OpenSCAD stays the default and the Manifold backend stays on a side branch.
 Tog's words: “I think we should make manifold the default instead of openscad, can we fix all current problems in the manifold implementation? Also I do not think I have used minkowsky sum in any projects, so maybe it could be removed...”
 
 What it means, as the session reads it (not Tog's words): Tog then approved all four steps: "yes, go ahead with all four steps".
+
+## Done
+
+2026-12-10, all four steps, by session 86265b00 and its agents:
+
+1. The comparison over every part: csgworkshop `tools/backend-compare/`.
+   First run 92/113 agree; after the fixes 95/104 agree
+   (`survey/2026-12-10/backend-compare-2.md`). Of the rest, five are text
+   with fallback fonts, and on four Manifold is right and OpenSCAD wrong.
+2. The fixes: #5 (empty solids), #6 (polyhedron winding, empty bounds,
+   3MF, colour, minkowski removed), and in #7 twist direction, offset
+   mitres and partial revolve segments.
+3. Natives: #7. Our own FFM binding to Manifold v4.0.0, built for Windows
+   x64, macOS arm64 and Intel, and Linux x64 and arm64 in GitHub Actions,
+   and bundled in the jar.
+4. #8: AIDev merged into main; `createDefault()` returns Manifold;
+   `createOpenSCAD()` keeps the old backend.
+
+Open: text compared with the same font in both backends (a bundled font
+follows); a release tag for users.
