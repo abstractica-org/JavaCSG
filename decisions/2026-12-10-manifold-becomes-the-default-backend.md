@@ -80,3 +80,5 @@ What it means, as the session reads it (not Tog's words): Tog then approved all 
 
 Open: text compared with the same font in both backends (a bundled font
 follows); a release tag for users.
+
+Released as v2.0.0 on 2026-12-10 (Tog: "go with 2.0.0"); the bundled font came in #9, so text now compares with the same font in both backends.
