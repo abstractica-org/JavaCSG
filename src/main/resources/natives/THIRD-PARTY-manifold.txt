@@ -1,0 +1,140 @@
+Third-party notices for the Manifold native libraries
+=====================================================
+
+The native libraries in this folder (libmanifoldc.so, libmanifoldc.dylib,
+manifoldc.dll) are Manifold v4.0.0 (https://github.com/elalish/manifold,
+commit 2800e3b453e4c16b4c28530d8cdaa6451d423369), Copyright The Manifold
+Authors, licensed under the Apache License 2.0; its licence text is
+LICENSE-manifold.txt beside this file.
+
+Manifold's own source contains code from the projects below, which is compiled
+into the same libraries. Their notices follow, copied from the named Manifold
+source files.
+
+The C++ runtime is linked in statically (libstdc++/libgcc on Linux, under the
+GCC Runtime Library Exception; the static MSVC runtime on Windows). Neither
+places conditions on this distribution.
+
+
+1. Disjoint sets (src/disjoint_sets.h), from https://github.com/wjakob/dset
+   zlib licence
+--------------------------------------------------------------------------
+Copyright (c) 2015 Wenzel Jakob <wenzel@inf.ethz.ch>
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+claim that you wrote the original software. If you use this software
+in a product, an acknowledgment in the product documentation would be
+appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+
+
+
+2. SVD (src/svd.h), modified from https://github.com/wi-re/tbtSVD
+   MIT licence
+--------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2019 wi-re
+Copyright 2023 The Manifold Authors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+3. Segment distance (src/tri_dist.h), from NVIDIA-Omniverse PhysX
+   (physx/source/geomutils/src/sweep/GuSweepCapsuleCapsule.cpp)
+   BSD 3-Clause licence, as published at
+   https://github.com/NVIDIA-Omniverse/PhysX/blob/main/LICENSE.md
+--------------------------------------------------------------------------
+BSD 3-Clause License
+
+Copyright (c) 2008-2025, NVIDIA Corporation
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+ * Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   
+ * Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+   
+ * Neither the name of NVIDIA CORPORATION nor the names of its
+   contributors may be used to endorse or promote products derived
+   from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS "AS IS" AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+4. Quickhull (src/quickhull.h, src/quickhull.cpp), derived from the public
+   domain work of Antti Kuukka at https://github.com/akuukka/quickhull
+   Public domain
+--------------------------------------------------------------------------
+
+
+5. linalg.h (include/manifold/linalg.h), based on linalg.h 2.2 by Sterling
+   Orsten, http://github.com/sgorsten/linalg/
+   Public domain
+--------------------------------------------------------------------------
+Based on linalg.h - 2.2 - Single-header public domain linear algebra library
+
+The intent of this library is to provide the bulk of the functionality
+you need to write programs that frequently use small, fixed-size vectors
+and matrices, in domains such as computational geometry or computer
+graphics. It strives for terse, readable source code.
+
+The original author of this software is Sterling Orsten, and its permanent
+home is <http://github.com/sgorsten/linalg/>. If you find this software
+useful, an acknowledgement in your source text and/or product documentation
+is appreciated, but not required.
+
+The author acknowledges significant insights and contributions by:
+    Stan Melax <http://github.com/melax/>
+    Dimitri Diakopoulos <http://github.com/ddiakopoulos/>
+
+
+6. Trigonometric helpers (include/manifold/math.h), adapted from FreeBSD msun
+   via musl libc
+--------------------------------------------------------------------------
+Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+Developed at SunPro/SunSoft, a Sun Microsystems, Inc. business.
+Permission to use, copy, modify, and distribute this software is freely
+granted, provided that this notice is preserved.
