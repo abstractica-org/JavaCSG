@@ -1,10 +1,11 @@
 ---
 id: 2026-12-10-manifold-becomes-the-default-backend
 title: "Make Manifold JavaCSG's default backend and remove minkowski"
-status: proposed
+status: ruled
 stakes: high
 confidence: 85
 opened: 2026-12-10
+ruled: 2026-12-10
 repo: javacsg
 by: 86265b00
 recommends: manifold-default-after-fixing-its-gaps-with-a-two-backend-comparison-as-the-gate-minkowski-removed
@@ -51,3 +52,11 @@ In four steps: compare both backends over every part in the family; fix polyhedr
 ## If nothing is decided
 
 OpenSCAD stays the default and the Manifold backend stays on a side branch.
+
+## Ruling
+
+**Manifold default after fixing its gaps, with a two-backend comparison as the gate; minkowski removed** (`manifold-default-after-fixing-its-gaps-with-a-two-backend-comparison-as-the-gate-minkowski-removed`). Tog, 2026-12-10, in conversation with session 86265b00.
+
+Tog's words: “I think we should make manifold the default instead of openscad, can we fix all current problems in the manifold implementation? Also I do not think I have used minkowsky sum in any projects, so maybe it could be removed...”
+
+What it means, as the session reads it (not Tog's words): Tog then approved all four steps: "yes, go ahead with all four steps".
