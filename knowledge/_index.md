@@ -14,7 +14,8 @@ It belongs to the CSG family in abstractica-org, coordinated by the private proj
 - `src/main/java/org/abstractica/javacsg/` — the API: `JavaCSG` (one
   large interface), `Geometry2D`/`Geometry3D`, `Vector2D`/`Vector3D`,
   `Angle`, `Transform2D`/`Transform3D`, `Color`, and `JavaCSGFactory`
-  (`createDefault()` = OpenSCAD).
+  (`createDefault()` = `createManifold()` = Manifold since 2026-12-10;
+  `createOpenSCAD()` and `createCached(dir)` = OpenSCAD).
 - `impl/` — `JavaCSGImpl` over a `JavaCSGBase`; `impl/baseimpl/` holds
   the backends (`javaopenscad/` and `manifold/`, with its FFM
   binding in `manifold/ffm/`).

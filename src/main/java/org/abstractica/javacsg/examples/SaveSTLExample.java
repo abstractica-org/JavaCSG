@@ -10,8 +10,7 @@ public class SaveSTLExample
 {
 	public static void main(String[] args) throws IOException
 	{
-		//JavaCSG csg = JavaCSGFactory.createDefault();
-        JavaCSG csg = JavaCSGFactory.createManifold();
+		JavaCSG csg = JavaCSGFactory.createDefault();
 		Geometry3D torus = csg.torusSegment3D
 			(
 				10,

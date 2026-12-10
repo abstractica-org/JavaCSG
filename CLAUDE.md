@@ -4,7 +4,7 @@ Java library for modelling 3D-printable parts by constructive solid geometry, on
 
 ## What this is
 
-JavaCSG is a Java library for modelling 3D-printable parts by constructive solid geometry: 2D and 3D primitives, union, difference, intersection, hull, extrusions, transforms, text, and STL/3MF output, with immutable values throughout. It is the base of the building systems (SmartCubes, the click system) and of the 3D-printed railway's parts. Rendering goes through OpenSCAD (via JavaOpenSCAD) or through Manifold, called natively with the library bundled in the jar (developed on `AIDev`, merged into `main` 2026-12-10).
+JavaCSG is a Java library for modelling 3D-printable parts by constructive solid geometry: 2D and 3D primitives, union, difference, intersection, hull, extrusions, transforms, text, and STL/3MF output, with immutable values throughout. It is the base of the building systems (SmartCubes, the click system) and of the 3D-printed railway's parts. Rendering goes through Manifold, called natively with the library bundled in the jar (developed on `AIDev`, merged into `main` 2026-12-10, the default since `decisions/2026-12-10-manifold-becomes-the-default-backend.md`), or through OpenSCAD (via JavaOpenSCAD) on request.
 
 It belongs to the CSG family in abstractica-org, coordinated by the private project `csgworkshop` (its `PLAN.md` and `survey/2026-12-10/base.md`). The coordinator never edits this repo; it may send this
 project notes (`tell_project`), which are a colleague's, not orders.
@@ -115,7 +115,7 @@ The second backend sits beside the OpenSCAD adapter: `.impl.baseimpl.manifold.Ja
 
 ### Key Architectural Patterns
 
-1. **Factory Pattern**: `JavaCSGFactory.createDefault()` and `JavaCSGFactory.createCached(dir)` hide implementation details
+1. **Factory Pattern**: `JavaCSGFactory` hides the backends: `createDefault()` = `createManifold()` (Manifold, nothing to install); `createOpenSCAD()` (OpenSCAD on PATH, no cache) and `createCached(dir)` (OpenSCAD, `cache(g)` results stored in `dir` across runs). `createDefault()` returned OpenSCAD until 2026-12-10 (pinned by `JavaCSGFactoryTest`).
 2. **Adapter Pattern**: JavaCSGBaseOpenSCADImpl adapts JavaOpenSCAD to JavaCSG API
 3. **Strategy Pattern**: JavaCSGBase allows different CSG engine implementations (OpenSCAD and Manifold)
 4. **Facade Pattern**: JavaCSG interface provides comprehensive facade with 1520+ lines of operations
@@ -143,7 +143,8 @@ The second backend sits beside the OpenSCAD adapter: `.impl.baseimpl.manifold.Ja
 
 ```java
 JavaCSG csg = JavaCSGFactory.createDefault();
-  // Returns JavaCSGImpl wrapping JavaCSGBaseOpenSCADImpl
+  // Returns JavaCSGImpl wrapping JavaCSGBaseManifoldImpl (the walk-through below
+  // follows createOpenSCAD(), whose base is JavaCSGBaseOpenSCADImpl)
 
 Geometry3D box = csg.box3D(10, 10, 10, true);
   // JavaCSGImpl → base.box3D() → JavaCSGBaseOpenSCADImpl
@@ -213,7 +214,8 @@ Geometry3D moved = t.transform(original);
 - **maven-javadoc-plugin** (3.5.0): Generates Javadoc (excludes impl packages)
 
 ### External Requirement
-- **OpenSCAD**: Must be installed and available on system PATH
+- **None for the default (Manifold) backend**: its native library is bundled for five platforms.
+- **OpenSCAD backend only** (`createOpenSCAD()`, `createCached(dir)`): OpenSCAD must be installed and available on system PATH
 - **Note**: Must use OpenSCAD development snapshot with manifold engine enabled
 
 ## Common Development Workflows
@@ -242,7 +244,7 @@ mvn compile exec:java -Dexec.mainClass="org.abstractica.javacsg.examples.SphereT
 ### Testing Changes
 - JUnit 5 tests live in `src/test/java/` and run with `mvn verify` (Surefire passes `--enable-native-access=ALL-UNNAMED`). No `LD_LIBRARY_PATH` or system packages: the Manifold library comes from `src/main/resources/natives/`.
 - Otherwise: run examples and visually inspect results
-- Examples generate OpenSCAD files in `OpenSCAD/` directory for inspection
+- Examples on the OpenSCAD backend generate OpenSCAD files in `OpenSCAD/` directory for inspection; on Manifold, `view` writes `STL/View<n>.stl`
 - Check output files in `STL/` directory for correctness
 
 ### Manifold backend: native library and FFM binding
@@ -253,7 +255,7 @@ mvn compile exec:java -Dexec.mainClass="org.abstractica.javacsg.examples.SphereT
 - Changing Manifold's version: edit `native/manifold.version`, push, take the libraries from the workflow's `natives-all` artifact, commit them.
 
 ### Manifold backend: behaviour and remaining gaps
-`JavaCSGFactory.createManifold()` → `JavaCSGBaseManifoldImpl`. Pinned by the JUnit tests in `src/test/java/.../manifold/`:
+`JavaCSGFactory.createDefault()` / `createManifold()` → `JavaCSGBaseManifoldImpl`. Pinned by the JUnit tests in `src/test/java/.../manifold/`:
 - `polyhedron3D` accepts OpenSCAD's winding (clockwise seen from outside) and the opposite one: the winding is picked from the sign of the enclosed volume (OpenSCAD itself makes an inside-out solid from the opposite winding). Concave faces are ear-clipped (`PolygonTriangulator`). Bad indices or a non-closed mesh throw `IllegalArgumentException`.
 - `getMin()/getMax()` (and `slice3DX/Y/Z`) on an empty geometry throw `IllegalStateException`; the OpenSCAD backend fails there too (OpenSCAD will not export an empty object).
 - `save3MF`/`load3MF` (`ThreeMF`): 3MF Core, one object + one build item, millimetres; empty geometry → model with no objects. `load3MF` ignores colour.
@@ -273,11 +275,11 @@ mvn compile exec:java -Dexec.mainClass="org.abstractica.javacsg.examples.SphereT
 
 1. **Public API as Interfaces**: All user-facing types are interfaces. Users cannot instantiate implementations directly, ensuring API stability and consistency.
 
-2. **Single Factory Method**: `JavaCSGFactory.createDefault()` is the standard entry point. Custom cached instances available via `createCached(path)`.
+2. **Single Factory Method**: `JavaCSGFactory.createDefault()` (Manifold) is the standard entry point. The OpenSCAD backend: `createOpenSCAD()`, or with a cache `createCached(path)`.
 
 3. **Lazy Bounds Calculation**: Geometry min/max values are computed on first access and cached (avoiding repeated expensive calculations).
 
-4. **Adapter to JavaOpenSCAD**: The library doesn't implement CSG directly; it adapts the JavaOpenSCAD library, which calls the OpenSCAD executable.
+4. **Adapters, not a CSG kernel**: The library doesn't implement CSG directly; it adapts Manifold (via FFM) or the JavaOpenSCAD library, which calls the OpenSCAD executable.
 
 5. **No Direct OpenSCAD Exposure**: Users never interact with OpenSCAD types directly. The adapter layer keeps this detail hidden.
 
@@ -299,6 +301,6 @@ mvn compile exec:java -Dexec.mainClass="org.abstractica.javacsg.examples.SphereT
 
 6. **Color Is 3D-Only**: Colors only apply to 3D geometries. 2D geometries are rendered without color information.
 
-7. **View Files Generate Incrementally**: `view()` generates `OpenSCAD/view0.scad`, `view1.scad`, etc. Each call creates a new file.
+7. **View Files Generate Incrementally**: `view()` generates `STL/View0.stl`, `View1.stl`, … on Manifold, `OpenSCAD/view0.scad`, `view1.scad`, … on OpenSCAD. Each call creates a new file.
 
-8. **STL/3MF Requires Compilation**: Saving to STL/3MF formats compiles the full geometry via OpenSCAD, which may be slow for complex shapes.
+8. **STL/3MF Requires Compilation (OpenSCAD backend)**: Saving to STL/3MF formats compiles the full geometry via OpenSCAD, which may be slow for complex shapes. Manifold computes in memory as you go.
