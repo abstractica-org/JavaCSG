@@ -273,14 +273,6 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	}
 
 	@Override
-	public Geometry2D minkowski2D(Iterable<Geometry2D> geometries)
-	{
-		throw new UnsupportedOperationException(
-				"minkowski2D is not supported by the Manifold backend. " +
-				"Use the OpenSCAD backend for Minkowski sum operations.");
-	}
-
-	@Override
 	public Geometry2D offset2D(double delta, boolean chamfer, Iterable<Geometry2D> geometries)
 	{
 		// Union all geometries first
@@ -752,14 +744,6 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 			vec.pushBack(((Geometry3DImpl) g).getManifold());
 		}
 		return new Geometry3DImpl(Manifold.ConvexHull(vec));
-	}
-
-	@Override
-	public Geometry3D minkowski3D(Iterable<Geometry3D> geometries)
-	{
-		throw new UnsupportedOperationException(
-				"minkowski3D is not supported by the Manifold backend. " +
-				"Use the OpenSCAD backend for Minkowski sum operations.");
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -9,7 +9,7 @@ JavaCSG supports two CSG backends. Choose the one that best fits your needs:
 
 ### OpenSCAD (default)
 
-The default backend uses OpenSCAD as its CSG engine through [JavaOpenSCAD](https://github.com/abstractica-org/JavaOpenSCAD). This backend supports all features including Minkowski sum, text rendering, and 3MF I/O.
+The default backend uses OpenSCAD as its CSG engine through [JavaOpenSCAD](https://github.com/abstractica-org/JavaOpenSCAD). This backend supports all features, including text rendering with OpenSCAD's fonts and 3MF I/O.
 
 For this backend to work, OpenSCAD must be installed and available on the system path. JavaCSG uses the [manifold](https://github.com/elalish/manifold) engine in OpenSCAD which (as of when this was written) is only available in the development snapshot of OpenSCAD:
 [OpenSCAD development snapshot](https://openscad.org/downloads.html#snapshots)
@@ -30,7 +30,7 @@ JavaCSG csg = JavaCSGFactory.createManifold();
 
 **Supported:** All 2D/3D primitives, boolean operations, transformations, hull, linear/rotate extrude, text rendering, STL I/O.
 
-**Not supported:** Minkowski sum, 3MF I/O. Color is accepted but has no effect.
+**Not supported:** 3MF I/O. Color is accepted but has no effect.
 
 ## Features
 
@@ -41,7 +41,7 @@ JavaCSG csg = JavaCSGFactory.createManifold();
   Work with both 2D and 3D geometries, convert between them, and apply transformations, extrusions, and projections.
 
 - **Boolean Operations & Modeling Tools:**  
-  Perform union, intersection, difference, hull, and Minkowski operations to create complex shapes from simpler primitives.
+  Perform union, intersection, difference and hull operations to create complex shapes from simpler primitives.
 
 - **Transformations:**  
   Apply translations, rotations, scaling, mirroring, and more through dedicated 2D and 3D transformation interfaces.

@@ -51,8 +51,7 @@ public class JavaCSGFactory
 	 * Creates a {@link JavaCSG} instance backed by the Manifold CSG engine.
 	 * <p>
 	 * This backend uses native Manifold bindings for fast in-memory CSG operations
-	 * without requiring an external OpenSCAD installation. Note that some operations
-	 * (Minkowski sum, text/char, 3MF I/O) are not supported by this backend.
+	 * without requiring an external OpenSCAD installation.
 	 *
 	 * @return a newly created {@link JavaCSG} instance using the Manifold backend
 	 */

@@ -30,7 +30,6 @@ public interface JavaCSGBase
     Geometry2D intersection2D(Iterable<Geometry2D> geometries);
     Geometry2D difference2D(Geometry2D filled, Iterable<Geometry2D> cutouts);
     Geometry2D hull2D(Iterable<Geometry2D> geometries);
-    Geometry2D minkowski2D(Iterable<Geometry2D> geometries);
     Geometry2D offset2D(double delta, boolean chamfer, Iterable<Geometry2D> geometries);
     Geometry2D offsetRound2D(double radius, int angularResolution, Iterable<Geometry2D> geometries);
 
@@ -85,7 +84,6 @@ public interface JavaCSGBase
     Geometry3D intersection3D(Iterable<Geometry3D> geometries);
     Geometry3D difference3D(Geometry3D filled, Iterable<Geometry3D> cutouts);
     Geometry3D hull3D(Iterable<Geometry3D> geometries);
-    Geometry3D minkowski3D(Iterable<Geometry3D> geometries);
 
     ////////////////////////////////////////////////////////////////////////////////////////////////
     // Color 3D geometries

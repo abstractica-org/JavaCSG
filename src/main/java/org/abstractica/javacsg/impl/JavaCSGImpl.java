@@ -322,18 +322,6 @@ public class JavaCSGImpl implements JavaCSG
 	}
 
 	@Override
-	public Geometry2D minkowski2D(Iterable<Geometry2D> geometries)
-	{
-		return base.hull2D(geometries);
-	}
-
-	@Override
-	public Geometry2D minkowski2D(Geometry2D... geometries)
-	{
-		return base.minkowski2D(Arrays.asList(geometries));
-	}
-
-	@Override
 	public Geometry2D offset2D(double delta, boolean chamfer, Iterable<Geometry2D> geometries)
 	{
 		return base.offset2D(delta, chamfer, geometries);
@@ -915,18 +903,6 @@ public class JavaCSGImpl implements JavaCSG
 	public Geometry3D hull3D(Iterable<Geometry3D> geometries)
 	{
 		return base.hull3D(geometries);
-	}
-
-	@Override
-	public Geometry3D minkowski3D(Geometry3D... geometries)
-	{
-		return base.minkowski3D(Arrays.asList(geometries));
-	}
-
-	@Override
-	public Geometry3D minkowski3D(Iterable<Geometry3D> geometries)
-	{
-		return base.minkowski3D(geometries);
 	}
 
 	@Override
