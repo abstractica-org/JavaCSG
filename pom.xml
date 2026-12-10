@@ -88,7 +88,7 @@
             <groupId>com.github.abstractica-org</groupId>
             <artifactId>JavaOpenSCAD</artifactId>
             <!--suppress MavenModelInspection -->
-            <version>v0.6.0</version>
+            <version>v0.6.1</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

@@ -8,6 +8,7 @@ import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.OpType;
 import org.abstractica.javacsg.impl.baseimpl.manifold.ffm.Polygons;
 
 import org.abstractica.javacsg.*;
+import org.abstractica.javacsg.impl.baseimpl.BundledFont;
 import org.abstractica.javacsg.impl.baseimpl.JavaCSGBase;
 import org.abstractica.javacsg.impl.Vector2DImpl;
 import org.abstractica.javacsg.impl.Vector3DImpl;
@@ -48,16 +49,19 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 
 	public JavaCSGBaseManifoldImpl()
 	{
-		Font candidate = new Font("Consolas", Font.PLAIN, 100);
-		if (!"Consolas".equalsIgnoreCase(candidate.getFamily()))
-		{
-			candidate = new Font(Font.MONOSPACED, Font.PLAIN, 100);
-		}
-		this.awtFont = candidate;
+		// The bundled JetBrains Mono Bold, never a system font: text looks the same
+		// everywhere and matches the OpenSCAD backend, which is given the same file.
+		this.awtFont = BundledFont.awtFont().deriveFont(100f);
 		this.frc = new FontRenderContext(null, true, true);
 		GlyphVector gv = awtFont.createGlyphVector(frc, "M");
 		double advanceWidth = gv.getGlyphMetrics(0).getAdvance();
 		this.textScale = 1.0 / advanceWidth;
+	}
+
+	/** The font text is drawn in (for tests). */
+	Font textFont()
+	{
+		return awtFont;
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -274,8 +278,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	@Override
 	public Geometry2D char2D(char ch, double width, int angularResolution)
 	{
-		double flatness = angularResolutionToFlatness(angularResolution);
-		CrossSection glyph = glyphToCrossSection(ch, flatness);
+		CrossSection glyph = glyphToCrossSection(ch, curveSegments(angularResolution));
 		double scale = width * textScale;
 		CrossSection scaled = glyph.scale(scale, scale);
 		return new Geometry2DImpl(scaled);
@@ -284,8 +287,7 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 	@Override
 	public Geometry2D char2D(char ch, double width, double height, int angularResolution)
 	{
-		double flatness = angularResolutionToFlatness(angularResolution);
-		CrossSection glyph = glyphToCrossSection(ch, flatness);
+		CrossSection glyph = glyphToCrossSection(ch, curveSegments(angularResolution));
 		double scaleX = textScale * width;
 		double scaleY = textScale * 0.5 * height;
 		CrossSection scaled = glyph.scale(scaleX, scaleY);
@@ -304,25 +306,29 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 		return 0.2 * height;
 	}
 
-	private double angularResolutionToFlatness(int angularResolution)
+	/**
+	 * Straight segments per glyph curve, as OpenSCAD's FreetypeRenderer computes them for
+	 * {@code $fn}: max(floor(fragments / 8 + 1), 2), where fragments = max($fn, 3). Using
+	 * the same count makes both backends flatten each curve into the same polygon.
+	 */
+	static int curveSegments(int angularResolution)
 	{
-		if (angularResolution < 3) angularResolution = 3;
-		double referenceRadius = 50.0;
-		double flatness = referenceRadius * (1.0 - Math.cos(Math.PI / angularResolution));
-		return Math.max(0.01, Math.min(flatness, 10.0));
+		int fragments = Math.max(angularResolution, 3);
+		return Math.max((int) Math.floor(fragments / 8.0 + 1.0), 2);
 	}
 
-	private CrossSection glyphToCrossSection(char ch, double flatness)
+	private CrossSection glyphToCrossSection(char ch, int segments)
 	{
 		GlyphVector gv = awtFont.createGlyphVector(frc, new char[]{ch});
 		Shape outline = gv.getOutline();
 
 		AffineTransform yFlip = new AffineTransform(1, 0, 0, -1, 0, 0);
-		PathIterator pi = outline.getPathIterator(yFlip, flatness);
+		PathIterator pi = outline.getPathIterator(yFlip);
 
 		List<double[]> contours = new ArrayList<>();
 		List<Double> current = null;
 		double[] coords = new double[6];
+		double x = 0, y = 0;
 
 		while (!pi.isDone())
 		{
@@ -332,15 +338,19 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 				case PathIterator.SEG_MOVETO:
 					addContour(contours, current);
 					current = new ArrayList<>();
-					current.add(coords[0]);
-					current.add(coords[1]);
+					x = coords[0];
+					y = coords[1];
+					current.add(x);
+					current.add(y);
 					break;
 
 				case PathIterator.SEG_LINETO:
 					if (current != null)
 					{
-						current.add(coords[0]);
-						current.add(coords[1]);
+						x = coords[0];
+						y = coords[1];
+						current.add(x);
+						current.add(y);
 					}
 					break;
 
@@ -352,16 +362,28 @@ public class JavaCSGBaseManifoldImpl implements JavaCSGBase
 				case PathIterator.SEG_QUADTO:
 					if (current != null)
 					{
-						current.add(coords[2]);
-						current.add(coords[3]);
+						for (int i = 1; i <= segments; i++)
+						{
+							double t = (double) i / segments, u = 1 - t;
+							current.add(u * u * x + 2 * u * t * coords[0] + t * t * coords[2]);
+							current.add(u * u * y + 2 * u * t * coords[1] + t * t * coords[3]);
+						}
+						x = coords[2];
+						y = coords[3];
 					}
 					break;
 
 				case PathIterator.SEG_CUBICTO:
 					if (current != null)
 					{
-						current.add(coords[4]);
-						current.add(coords[5]);
+						for (int i = 1; i <= segments; i++)
+						{
+							double t = (double) i / segments, u = 1 - t;
+							current.add(u * u * u * x + 3 * u * u * t * coords[0] + 3 * u * t * t * coords[2] + t * t * t * coords[4]);
+							current.add(u * u * u * y + 3 * u * u * t * coords[1] + 3 * u * t * t * coords[3] + t * t * t * coords[5]);
+						}
+						x = coords[4];
+						y = coords[5];
 					}
 					break;
 			}

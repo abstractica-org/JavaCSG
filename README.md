@@ -29,7 +29,11 @@ Geometry3D part = csg.difference3D(csg.box3D(10, 10, 10, true), csg.sphere3D(6, 
 csg.saveSTL("STL/part.stl", part);
 ```
 
-Run with `--enable-native-access=ALL-UNNAMED` to silence Java's native-access warning. Want OpenSCAD's fonts, its live preview, or a comparison? `JavaCSGFactory.createOpenSCAD()` uses OpenSCAD instead (it must be on your path). Minkowski sums are gone from both backends. More in the [guide](docs/guide.md).
+Run with `--enable-native-access=ALL-UNNAMED` to silence Java's native-access warning. Want OpenSCAD's live preview, or a comparison? `JavaCSGFactory.createOpenSCAD()` uses OpenSCAD instead (it must be on your path). Minkowski sums are gone from both backends. More in the [guide](docs/guide.md).
+
+## Text and its font
+
+`text2D` and `char2D` draw in **JetBrains Mono Bold**, bundled in the jar, so text looks the same on every machine and in both backends (nothing is looked up among installed fonts). JetBrains Mono is © 2020 The JetBrains Mono Project Authors, licensed under the SIL Open Font License 1.1, whose text ships beside it as `fonts/OFL.txt` (in `src/main/resources/fonts/`).
 
 ## Documentation
 

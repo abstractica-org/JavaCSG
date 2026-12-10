@@ -206,8 +206,8 @@ Geometry3D moved = t.transform(original);
 ## Dependencies
 
 ### Primary
-- **JavaOpenSCAD** (v0.6.0): Adapter for OpenSCAD functionality
-  - Accessed via `com.github.abstractica-org:JavaOpenSCAD:v0.6.0` from JitPack
+- **JavaOpenSCAD** (v0.6.1): Adapter for OpenSCAD functionality
+  - Accessed via `com.github.abstractica-org:JavaOpenSCAD:v0.6.1` from JitPack (v0.6.1 adds `registerFontFile`, used for the bundled font)
 
 ### Build Plugins
 - **maven-source-plugin** (3.2.1): Attaches source JAR
@@ -261,7 +261,13 @@ mvn compile exec:java -Dexec.mainClass="org.abstractica.javacsg.examples.SphereT
 - `save3MF`/`load3MF` (`ThreeMF`): 3MF Core, one object + one build item, millimetres; empty geometry → model with no objects. `load3MF` ignores colour.
 - `color3D`: `asOriginal()` + a static map originalID → colour; per-triangle colour comes from MeshGL `runOriginalID`/`runIndex` and is written to 3MF as `<basematerials>` + `pid`/`p1`. Cut faces of a difference take the cutter's colour; an outer colour replaces inner ones; hull results are uncoloured (all as OpenSCAD). STL has no colour.
 - Manifold 4 keeps degenerate triangles in solids built from meshes, extrusions and revolutions; the backend removes them (`removeDegenerates`), as Manifold 2/3 did. `project()` output is simplified with tolerance 1e-6 (Manifold 4 stopped doing that). Matched to OpenSCAD and pinned by tests against OpenSCAD 2026.12.08 output: `linearExtrude` twists clockwise seen from +z and `slices` counts segments along z (`ManifoldTwistTest`; the twisted side faces are still triangulated differently, ~1 % volume at 32 slices); `offset2D` without chamfer never cuts a mitre (limit 1e6, `ManifoldOffsetTest`); a partial `rotateExtrude` gets `ceil(max(n,3)*angle/360)` segments (`ManifoldRotateExtrudeTest`).
-- Still different from OpenSCAD: `debugMark`/`disable` are no-ops; text uses a Java system font; `view` writes `STL/View<n>.stl`.
+- Still different from OpenSCAD: `debugMark`/`disable` are no-ops; `view` writes `STL/View<n>.stl`.
+
+### Text: the bundled font (ruled 2026-12-10)
+- Both backends draw text in JetBrains Mono Bold v2.304, `src/main/resources/fonts/JetBrainsMono-Bold.ttf`, with its licence `fonts/OFL.txt` (SIL OFL 1.1; no Reserved Font Name; ship the licence with the font, do not modify or rename it). `impl/baseimpl/BundledFont` owns it: `awtFont()` (`Font.createFont` from the jar), `advanceEm()`, `file()` (extracted for OpenSCAD with `NativeLoader.extract`: `<tmp>/javacsg-fonts-<user>/<sha256>/`, `~/.cache/javacsg/fonts`, `-Djavacsg.font.dir=`).
+- Manifold: glyph outlines from the AWT font; each curve is cut into OpenSCAD's count of segments for `$fn` (`curveSegments`: max(floor(max(fn,3)/8+1),2)), so the polygons match OpenSCAD's. OpenSCAD: `registerFontFile(BundledFont.file())` (a `use <font.ttf>` line in every script) and `text(font="JetBrains Mono:style=Bold")`.
+- Sizing unchanged: a char of width w advances by w (Manifold: 1/advance('M'); OpenSCAD: size 10 is 10/0.72 em, so scale 1/(10/0.72·0.6)).
+- `TextBackendAgreementTest` (needs openscad on PATH) pins agreement: area within 5e-4 relative, bounds within 5e-4·width; `ManifoldBundledFontTest` pins that the Manifold backend's glyphs are the jar font's.
 - Minkowski sums were removed from the library in both backends (2026-12-10). The generated Javadoc site under `docs/` still lists them until it is regenerated.
 
 ## Javadoc and Documentation

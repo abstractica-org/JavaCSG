@@ -1,6 +1,7 @@
 package org.abstractica.javacsg.impl.baseimpl.javaopenscad;
 
 import org.abstractica.javacsg.*;
+import org.abstractica.javacsg.impl.baseimpl.BundledFont;
 import org.abstractica.javacsg.impl.baseimpl.JavaCSGBase;
 import org.abstractica.javacsg.impl.Vector2DImpl;
 import org.abstractica.javacsg.impl.Vector3DImpl;
@@ -21,6 +22,8 @@ public class JavaCSGBaseOpenSCADImpl implements JavaCSGBase
 	private static final double DEGREES_TO_ROTATIONS = 1.0 / 360.0;
 	private static final double RADIANS_TO_ROTATIONS = 1.0 / (2.0 * Math.PI);
 
+	private static final double OPENSCAD_TEXT_SIZE = 10.0;
+
 	private final JavaOpenSCAD javaOpenSCAD;
 	private final OpenSCADTextAttributes textAttributes;
 	private final double textScale;
@@ -38,15 +41,19 @@ public class JavaCSGBaseOpenSCADImpl implements JavaCSGBase
 	private JavaCSGBaseOpenSCADImpl(JavaOpenSCAD javaOpenSCAD)
 	{
 		this.javaOpenSCAD = javaOpenSCAD;
-		OpenSCADTextFont font = javaOpenSCAD.textFont("Consolas", "Regular", "en", "latin");
-		OpenSCADTextSize textSize = javaOpenSCAD.textSize(10.0, 1);
+		// The bundled JetBrains Mono Bold, handed to OpenSCAD as a file, so OpenSCAD uses it
+		// whether or not it is installed (and the same font as the Manifold backend).
+		javaOpenSCAD.registerFontFile(BundledFont.file().toString());
+		OpenSCADTextFont font = javaOpenSCAD.textFont(BundledFont.FAMILY, BundledFont.STYLE, "en", "latin");
+		OpenSCADTextSize textSize = javaOpenSCAD.textSize(OPENSCAD_TEXT_SIZE, 1);
 		OpenSCADTextAlignment alignment = javaOpenSCAD.textAlignment(
 				OpenSCADTextAlignment.Direction.LEFT_TO_RIGHT,
 				OpenSCADTextAlignment.Horizontal.LEFT,
 				OpenSCADTextAlignment.Vertical.BASELINE);
 		this.textAttributes = javaOpenSCAD.textAttributes(font, textSize, alignment);
-		this.textScale = 2.0 / 15.0;
-		//this.textScaleX = this.textScaleY * (0.75 / 7.4575);
+		// A character of width w advances by w, as in the Manifold backend: OpenSCAD's
+		// text size is 0.72 em (FreeType at 100 dpi), so 'M' advances OPENSCAD_TEXT_SIZE / 0.72 * advanceEm.
+		this.textScale = 1.0 / (OPENSCAD_TEXT_SIZE / 0.72 * BundledFont.advanceEm());
 	}
 	@Override
 	public Transform2D identity2D()

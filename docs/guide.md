@@ -33,11 +33,17 @@ JavaCSG csg = JavaCSGFactory.createOpenSCAD();
 JavaCSG cached = JavaCSGFactory.createCached("cache");   // OpenSCAD, with csg.cache(g) results kept on disk between runs
 ```
 
-Uses OpenSCAD as the engine through [JavaOpenSCAD](https://github.com/abstractica-org/JavaOpenSCAD). Choose it when you want text in OpenSCAD's fonts (Manifold uses a Java system font), a live OpenSCAD preview (`view(g)` writes `OpenSCAD/view0.scad`, which OpenSCAD reloads when it changes), or to compare the two backends.
+Uses OpenSCAD as the engine through [JavaOpenSCAD](https://github.com/abstractica-org/JavaOpenSCAD). Choose it when you want a live OpenSCAD preview (`view(g)` writes `OpenSCAD/view0.scad`, which OpenSCAD reloads when it changes), or to compare the two backends.
 
 It needs OpenSCAD installed and on the system path. JavaCSG uses the manifold engine in OpenSCAD, which (as of when this was written) is only in the development snapshot: [OpenSCAD development snapshot](https://openscad.org/downloads.html#snapshots). **Check that `openscad` can be called from a command prompt (Windows) or a terminal (Linux / macOS).**
 
 Minkowski sums are no longer part of JavaCSG (removed 2026-12-10, in both backends).
+
+### Text
+
+`text2D(text, letterWidth, ...)` and `char2D(ch, width, ...)` draw in **JetBrains Mono Bold**, a monospaced font bundled in the jar. Both backends use that same file: Manifold reads it from the jar, and OpenSCAD is handed a copy (extracted to `<tmp>/javacsg-fonts-<user>/`, or `~/.cache/javacsg/fonts`, or `-Djavacsg.font.dir=<dir>`), so it need not be installed and no system font stands in for it. The same text comes out the same in both backends (area within 0.05 %). A character of width `w` advances by `w`, so `text2D("abc", 5, ...)` is 15 wide in either backend. Before 2026-12-10 the backends asked for "Consolas", which Linux and most Macs lack, and each fell back to a different font.
+
+JetBrains Mono is © 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono), licensed under the [SIL Open Font License 1.1](../src/main/resources/fonts/OFL.txt). The licence travels with the font in the jar (`fonts/OFL.txt`).
 
 ## Features
 
